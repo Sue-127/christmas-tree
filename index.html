@@ -249,15 +249,17 @@ function resize() {
   const mobile = isMobileDevice();
   const landscape = W > H;
   const wideLayout = W > 960 || (mobile && landscape);   // 桌面宽屏，或手机横屏 → 树偏右、文字偏左
+  const mobileLandscape = mobile && landscape && W <= 960;
+  if (mobileLandscape) S *= 0.8;   // 手机横屏：树+圆环整体缩小 20%（以几何中心 (CX,CY) 为锚点缩放，桌面不受影响）
   CX0 = wideLayout ? W * 0.68 : W * 0.5;
-  CY0 = H * 0.56;
+  CY0 = mobileLandscape ? H * 0.5 : H * 0.56;   // 手机横屏：几何中心垂直居中；桌面保持 H*0.56
   CX = CX0; CY = CY0;
   // 手机横屏（W≤960）：交给 CSS 的 body.mobile-landscape 规则排版，这里只切换类
-  document.body.classList.toggle('mobile-landscape', mobile && landscape && W <= 960);
+  document.body.classList.toggle('mobile-landscape', mobileLandscape);
   // 左侧文案：整体放大 80%（×1.8）+ 向右移 2/5 树高；Merry Christmas 再左移 1/5 树高
   if (uiEls.copy) {
+    const treeH = TREE_H * (FOCAL / (FOCAL + TREE_R)) * S;   // 树屏幕高度（手机横屏时已含 ×0.8）
     if (W > 960) {
-      const treeH = TREE_H * (FOCAL / (FOCAL + TREE_R)) * S;   // 树屏幕高度
       const SCALE = 1.8;                                        // 与 .copy 的 scale 保持一致
       uiEls.copy.style.left = `calc(6.5% + ${(treeH * 0.4).toFixed(1)}px)`;
       uiEls.copy.style.transform = `translateY(-50%) scale(${SCALE})`;
@@ -265,6 +267,11 @@ function resize() {
         // 视觉左移 1/5 + 1/6 treeH；因嵌套在 scale(SCALE) 里，CSS margin 需除以 SCALE
         uiEls.wordmark.style.marginLeft = `${(-treeH * (1 / 5 + 1 / 6) / SCALE).toFixed(1)}px`;
       }
+    } else if (mobileLandscape) {
+      // 手机横屏：文字左 3% + 右移 1/5 树高；transform 交给 CSS body.mobile-landscape 的 scale(0.72)
+      uiEls.copy.style.left = `calc(3% + ${(treeH * 0.2).toFixed(1)}px)`;
+      uiEls.copy.style.transform = '';
+      if (uiEls.wordmark) uiEls.wordmark.style.marginLeft = '';
     } else {
       uiEls.copy.style.left = '';
       uiEls.copy.style.transform = '';
