@@ -526,7 +526,7 @@ function buildTree() {
   }
   // 卫星态高亮粒子：解体后渐显，补充环绕态因分散而变暗的星光（亮度+20%）
   satGlow = [];
-  for (let i = 0; i < (IS_MOBILE ? 300 : 500); i++) {   // 卫星高亮粒子：手机 300、桌面 500
+  for (let i = 0; i < (IS_MOBILE ? 200 : 500); i++) {   // 卫星高亮粒子：手机 200、桌面 500
     satGlow.push({
       angle: Math.random() * Math.PI * 2,
       orbitR: TREE_R * (3.0 + Math.random() * .6),        // 与主粒子环绕半径一致
@@ -812,9 +812,10 @@ function drawPhotoFrames() {
 }
 
 // ---------- 3D 投影 ----------
+let cosTheta = 1, sinTheta = 0;   // 每帧预计算的 theta 三角值（粒子共用，避免每粒子重复 sin/cos）
 function project(x, y, z, spin = 1) {
-  const th = theta * spin;
-  const cos = Math.cos(th), sin = Math.sin(th);
+  const cos = spin === 1 ? cosTheta : Math.cos(theta * spin);
+  const sin = spin === 1 ? sinTheta : Math.sin(theta * spin);
   const x1 = x * cos - z * sin;
   const z1 = x * sin + z * cos;
   const persp = FOCAL / (FOCAL + TREE_R + z1);
@@ -1437,6 +1438,7 @@ function frame(nowMs) {
   // 构建期快速左旋汇聚，成型后缓慢左旋
   const speed = elapsed < BUILD_SECONDS ? ROT_SPEED * 2.4 : ROT_SPEED;
   theta += dt * speed * SPIN_SIGN;
+  cosTheta = Math.cos(theta); sinTheta = Math.sin(theta);   // 预计算，供所有 project 粒子复用
   // 手势形态过渡 + 环绕旋转
   morph += (morphTarget - morph) * Math.min(1, MORPH_SPEED * dt);
   if (surroundHold > 0) surroundHold = Math.max(0, surroundHold - dt);   // 关闭照片后的卫星缓冲倒计时
