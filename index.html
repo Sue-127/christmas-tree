@@ -1352,7 +1352,7 @@ const FW_PALETTES = [
 ];
 function launchFirework(x, y) {
   ringShow = 1;
-  const scale = 0.8 + Math.random() * 1.2;   // 整体大小随机 0.8~2 倍
+  const scale = (0.8 + Math.random() * 1.2) * (isMobileDevice() ? 0.5 : 1);   // 整体大小随机 0.8~2 倍；手机版整体缩小 50%
   const type = Math.floor(Math.random() * 4);
   const pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
   const pick = () => pal[Math.floor(Math.random() * pal.length)];
