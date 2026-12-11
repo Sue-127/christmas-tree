@@ -82,7 +82,7 @@
   /* ---------- 手机横屏：树偏右、文字左侧缩小（配合 JS body.mobile-landscape 类） ---------- */
   body.mobile-landscape .copy {
     top: 50%; left: 3%; right: auto; text-align: left;
-    transform: translateY(-50%) scale(0.72);
+    transform: translateY(-50%) scale(0.936);
     max-width: 46vw; padding: 0;
   }
   body.mobile-landscape h1.wordmark { width: 260px; height: 137px; margin: 0; }
@@ -269,7 +269,7 @@ function resize() {
       }
     } else if (mobileLandscape) {
       // 手机横屏：文字左 3% + 右移 1/5 树高；transform 交给 CSS body.mobile-landscape 的 scale(0.72)
-      uiEls.copy.style.left = `calc(3% + ${(treeH * 0.2).toFixed(1)}px)`;
+      uiEls.copy.style.left = `calc(3% + ${(treeH * (0.2 + 1 / 6)).toFixed(1)}px)`;
       uiEls.copy.style.transform = '';
       if (uiEls.wordmark) uiEls.wordmark.style.marginLeft = '';
     } else {
