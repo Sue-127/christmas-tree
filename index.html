@@ -240,13 +240,13 @@ const GIFT_COLORS = ['#7fc7c9', '#d9b36c', '#6fb89b', '#9d8fd6'];   // 青 / 金
 
 // ---------- 尺寸 ----------
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 1.5);   // 上限 1.5：粒子场景视觉无差，但比 1.8 少填约 30% 像素，核显更流畅
+  const mobile = isMobileDevice();
+  DPR = Math.min(window.devicePixelRatio || 1, mobile ? 1.0 : 1.5);   // 手机 DPR 降到 1.0：少填 55% 像素，抗卡顿
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = W * DPR; canvas.height = H * DPR;
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   S = Math.max(3, Math.min(7.2, H / 165)) * 1.1;   // 树整体放大 10%（顶星 R 是固定像素，不随之放大）
-  const mobile = isMobileDevice();
   const landscape = W > H;
   const wideLayout = W > 960 || (mobile && landscape);   // 桌面宽屏，或手机横屏 → 树偏右、文字偏左
   const mobileLandscape = mobile && landscape && W <= 960;
@@ -1418,7 +1418,11 @@ function updateFireworks(dt) {
 
 // ---------- 主循环 ----------
 let last = performance.now();
+let lastFrameTime = 0;   // 手机限帧基准
 function frame(nowMs) {
+  requestAnimationFrame(frame);   // 提前注册，保证循环永不断
+  if (isMobileDevice() && nowMs - lastFrameTime < 33) return;   // 手机限 30fps，跳帧省算力
+  lastFrameTime = nowMs;
   const dt = Math.min((nowMs - last) / 1000, .05);
   const time = nowMs / 1000;
   last = nowMs;
@@ -1507,8 +1511,6 @@ function frame(nowMs) {
 
   // 每帧尝试发送一帧（busy 锁保证串行，不堆积）
   sendFrame();
-
-  requestAnimationFrame(frame);
 }
 
 // ---------- 交互 ----------
