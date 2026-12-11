@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Noël · 电子圣诞树</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: "Microsoft YaHei", system-ui, sans-serif; }
+  canvas { display: block; position: fixed; inset: 0; }
+
+  /* ---------- 左侧文案排版 ---------- */
+  .copy {
+    position: fixed; left: 6.5%; top: 50%; transform: translateY(-50%);
+    transform-origin: left center;
+    z-index: 5; max-width: 400px; color: #f3ead9; pointer-events: none;
+    opacity: 0;
+  }
+  .kicker {
+    font-family: Georgia, "Times New Roman", serif; font-style: italic;
+    font-size: 14px; letter-spacing: 1.5px; color: rgba(243,234,217,.65); margin-bottom: 26px;
+    transform: scale(0.6); transform-origin: left center;   /* 除 Merry Christmas 外缩小后放大 1.2 倍 */
+  }
+  h1.wordmark {
+    display: block;
+    width: clamp(220px, 26vw, 400px);
+    height: clamp(116px, 13.7vw, 211px);          /* 与原 Merry+Christmas 两行文字尺寸一致 */
+    background: linear-gradient(92deg, #ffe9f3 0%, #f3e4ff 45%, #dce4ff 100%);   /* 亮度提高 50% */
+    -webkit-mask-image: url(merry-wordmark.png);
+    mask-image: url(merry-wordmark.png);
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-position: left center; mask-position: left center;
+  }
+  h1.wordmark.breathing { animation: wmBreathe 2s ease-in-out infinite; }
+  @keyframes wmBreathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  .rule { width: 108px; height: 1px; background: rgba(243,234,217,.4); margin: 5px 0 4px; }
+  .cn { font-size: 15px; line-height: 1.2; color: rgba(243,234,217,.88); letter-spacing: 2px; transform: scale(0.6); transform-origin: left center; }
+  .en {
+    font-family: Georgia, "Times New Roman", serif; font-style: italic;
+    font-size: 13.5px; line-height: 1.7; color: rgba(243,234,217,.55); margin-top: 1px;
+    transform: scale(0.6); transform-origin: left center;
+  }
+  /* 除 Merry Christmas 外的小字体统一烫金色（金属金渐变），整体不透明度 80% */
+  .kicker, .cn, .en {
+    background: linear-gradient(180deg, #f8e8b5 0%, #e6cd7a 50%, #c69d36 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+    opacity: 0.8;
+  }
+
+  /* ---------- 左下角控制按钮组 ---------- */
+  #ctrlBtns {
+    position: fixed; left: 24px; bottom: 24px; z-index: 10;
+    display: flex; gap: 10px; align-items: center;
+    opacity: 1; transition: opacity .4s ease;
+  }
+  #ctrlBtns button {
+    width: 46px; height: 46px; border-radius: 50%; font-size: 18px; cursor: pointer;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); color: #fff;
+    backdrop-filter: blur(10px); transition: background .2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #ctrlBtns button:hover { background: rgba(255,255,255,.18); }
+  #ctrlBtns button.on { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.5); }
+
+  /* ---------- 窄屏适配 ---------- */
+  @media (max-width: 960px) {
+    .copy { top: 26px; left: 0; right: 0; transform: none; text-align: center; max-width: none; padding: 0 18px; }
+    .kicker { margin-bottom: 12px; font-size: 12px; transform: none; }
+    h1.wordmark { width: 300px; height: 158px; margin: 0 auto; }
+    .rule { margin: 3px auto 2px; }
+    .cn { font-size: 13px; line-height: 1.2; transform: none; }
+    .en { display: none; }
+  }
+
+  /* ---------- 移动端竖屏 → 提示横屏遮罩 ---------- */
+  #rotateMask {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(0,0,0,.93);
+    display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; color: #fff; text-align: center; padding: 24px;
+  }
+  #rotateMask.show { display: flex; }
+  #rotateMask .phone {
+    width: 46px; height: 74px; border: 2px solid rgba(255,255,255,.85);
+    border-radius: 8px; animation: phoneTurn 1.6s ease-in-out infinite;
+  }
+  @keyframes phoneTurn {
+    0%, 20% { transform: rotate(0deg); }
+    55%, 100% { transform: rotate(90deg); }
+  }
+  #rotateMask .tip { font-size: 20px; letter-spacing: 3px; }
+  #rotateMask .sub { font-size: 13px; letter-spacing: 1px; color: rgba(255,255,255,.5); }
+
+  /* ---------- 手势状态提示 ---------- */
+  #gestureHint {
+    position: fixed; top: 22px; left: 50%; transform: translateX(-50%);
+    z-index: 20; color: rgba(255,255,255,.82); font-size: 13px; letter-spacing: 1px;
+    background: rgba(0,0,0,.35); padding: 8px 18px; border-radius: 999px;
+    pointer-events: none; max-width: 92vw; text-align: center;
+  }
+
+  /* ---------- 摄像头预览 ---------- */
+  #camPanel {
+    position: fixed; right: 18px; bottom: 18px; z-index: 15;
+    width: 240px; height: 180px; border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.22); background: #000;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+  #camVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #camOverlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #gripTag {
+    position: absolute; top: 8px; left: 8px; z-index: 2;
+    font-size: 12px; color: #fff; letter-spacing: 1px;
+    background: rgba(0,0,0,.55); padding: 3px 10px; border-radius: 999px;
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="copy">
+  <p class="kicker">Noël · a wish beneath the stars.</p>
+  <h1 class="wordmark" aria-label="Merry Christmas"></h1>
+  <div class="rule"></div>
+  <p class="cn">愿你心有暖阳，眼有星光。<br>所念皆如愿，岁岁皆平安。</p>
+  <p class="en">May your days be merry, bright,<br>and full of little wonders.</p>
+</div>
+
+<div id="ctrlBtns">
+  <button id="gestureBtn" title="开启手势识别">✋</button>
+  <button id="camBtn" title="显示/隐藏摄像头预览">📷</button>
+  <button id="musicBtn" title="音乐开关">🔔</button>
+  <button id="fullscreenBtn" title="全屏播放">⛶</button>
+</div>
+
+<div id="gestureHint">正在加载手势识别…</div>
+
+<div id="camPanel" style="display:none">
+  <video id="camVideo" autoplay playsinline muted></video>
+  <canvas id="camOverlay"></canvas>
+  <div id="gripTag">…</div>
+</div>
+
+<div id="rotateMask">
+  <div class="phone"></div>
+  <div class="tip">请将手机横屏体验</div>
+  <div class="sub">旋转设备以进入完整画面</div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   3D 沙粒粒子圣诞树 —— 纯 Canvas 2D 伪 3D
+   龙卷风汇聚构建 → 成型后缓慢左旋 → 点击随机烟花
+   ============================================================ */
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+// 随形态（树形↔解体）淡出的界面元素
+const uiEls = {
+  copy: document.querySelector('.copy'),
+  wordmark: document.querySelector('h1.wordmark'),
+  hint: document.getElementById('gestureHint')
+};
+let W = 0, H = 0, DPR = 1;
+
+// ---------- 世界参数 ----------
+const TREE_H = 100;
+const TREE_R = 34;
+const FOCAL = 190;
+const SPIN_SIGN = -1;          // 左旋方向；若实际看着是右旋，把 -1 改成 1 即可
+const BUILD_SECONDS = 5.2;     // 构建时长
+const ROT_SPEED = 0.12;        // 成型后缓慢旋转角速度
+let S = 5, CX = 0, CY = 0, CX0 = 0, CY0 = 0;
+let theta = 0;
+let elapsed = 0;
+
+// ---------- 容器 ----------
+let particles = [];            // 沙粒主体
+let satGlow = [];              // 卫星态高亮粒子（解体后渐显，亮度+20%）
+let frontGlow = [];            // 前方飞来的大粒子（入场动画，初始≈星星大小）
+let risingGlow = [];           // 螺旋上升的光晕点缀
+let balls = [], treeGifts = [], floorGifts = [], bows = [], starDust = [];
+let stars = [], snows = [], groundFx = [], fireworks = [];
+let sprites = [];              // 光晕精灵（仅点缀用）
+let crossSprites = [];         // 基础十字星精灵[色带][尺寸档]
+let photoFrames = [];          // 卫星轨迹中的照片占位框（白色小框）
+let glowWhite, glowGold, glowPink, glowPurple, glowTeal;
+
+let wishWave = -1;
+let ringShow = 0;              // 顶星光环显隐（烟花时出现）
+let nextAutoFire = 0.8;
+
+// ---------- 手势形态：树形(0) ↔ 卫星环绕(1) ----------
+let morph = 0;                  // 当前形态：0=重构树形，1=解体环绕
+let morphTarget = 0;            // 手势驱动的目标形态
+let prevMorphTarget = 0;        // 上一帧目标形态（用于检测进入环绕的瞬间）
+// 照片聚焦（卫星态：双手握拳拉取 / 双手张开放大）
+let focusIndex = -1;            // 当前选中的照片框索引，-1 表示未选中
+let focusPull = 0;              // 拉取进度 0~1（框从轨道拉到画面中心）
+let focusZoom = 0;              // 放大进度 0~1（框放大到接近圣诞树大小）
+let pullTarget = 0, zoomTarget = 0;   // 手势驱动的目标值
+let photoOpen = false;          // 照片是否打开（捏合查看态，打开时锁小鹿与重构）
+let surroundHold = 0;           // 关闭照片后保持卫星态的缓冲剩余秒数（防止误重构）
+let pinchOn = false;            // 稳定后的捏合状态（debounce 后）
+let pinchPhase = 0;             // 捏合相位：0=初始，1=捏合候选，-1=松开候选
+let pinchPhaseT = 0;            // 相位开始时间戳
+let surroundSpin = 0;           // 环绕累计旋转角
+const MORPH_SPEED = 2.2;        // 形态过渡速率（越大越快）
+const HAND_ROT_GAIN = 6;        // 手水平移动 → 环绕角速度 的增益（可调）
+let orbitVel = 0;               // 当前环绕角速度（手驱动，rad/s）
+// 环绕速度驱动的半径外扩：|orbitVel| 超过阈值后，部分粒子 orbitR 随速度增大（离心感）
+const RADIUS_BOOST_MAX = 0.3;    // 满幅度时半径最大 +30%（与环绕速度成正比）
+const RADIUS_FULL_SPEED = 5;     // 达到满幅度（+30%）所需的环绕速度（rad/s），越小越灵敏
+const RADIUS_SMOOTH = 1.6;       // 半径外扩/回缩的跟随速率（越小越缓，避免激增）
+let radiusBoost = 0;             // 平滑后的半径外扩因子（0~RADIUS_BOOST_MAX）
+let lastMX = null, lastT = 0;   // 上一帧手镜像 x 与时间戳
+let deerAppear = 0, deerTarget = 0;   // 小鹿星光显现进度 0~1 与目标
+let deerParticles = [];               // 小鹿粒子
+let handVisible = false;              // 最近一帧是否检测到手（用于惯性衰减）
+
+const BALL_COLORS = ['#ffce4a', '#ff8a4c', '#ff5e7e', '#fff4dc'];   // 金黄 / 暖橙 / 玫红 / 象牙白
+const GIFT_COLORS = ['#7fc7c9', '#d9b36c', '#6fb89b', '#9d8fd6'];   // 青 / 金 / 绿 / 紫
+
+// ---------- 尺寸 ----------
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5);   // 上限 1.5：粒子场景视觉无差，但比 1.8 少填约 30% 像素，核显更流畅
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  S = Math.max(3, Math.min(7.2, H / 165)) * 1.1;   // 树整体放大 10%（顶星 R 是固定像素，不随之放大）
+  CX0 = W > 960 ? W * 0.68 : W * 0.5;
+  CY0 = H * 0.56;
+  CX = CX0; CY = CY0;
+  // 左侧文案：整体放大 80%（×1.8）+ 向右移 2/5 树高；Merry Christmas 再左移 1/5 树高
+  if (uiEls.copy) {
+    if (W > 960) {
+      const treeH = TREE_H * (FOCAL / (FOCAL + TREE_R)) * S;   // 树屏幕高度
+      const SCALE = 1.8;                                        // 与 .copy 的 scale 保持一致
+      uiEls.copy.style.left = `calc(6.5% + ${(treeH * 0.4).toFixed(1)}px)`;
+      uiEls.copy.style.transform = `translateY(-50%) scale(${SCALE})`;
+      if (uiEls.wordmark) {
+        // 视觉左移 1/5 + 1/6 treeH；因嵌套在 scale(SCALE) 里，CSS margin 需除以 SCALE
+        uiEls.wordmark.style.marginLeft = `${(-treeH * (1 / 5 + 1 / 6) / SCALE).toFixed(1)}px`;
+      }
+    } else {
+      uiEls.copy.style.left = '';
+      uiEls.copy.style.transform = '';
+      if (uiEls.wordmark) uiEls.wordmark.style.marginLeft = '';
+    }
+  }
+  buildSky();
+}
+window.addEventListener('resize', resize);
+
+// ---------- 移动端竖屏 → 提示横屏遮罩（安卓/iPhone 都覆盖，iOS 同样无法强制横屏） ----------
+const rotateMask = document.getElementById('rotateMask');
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+      || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));   // iPadOS 13+ 伪装成 Mac
+}
+function isPortrait() {
+  const mq = window.matchMedia('(orientation: portrait)');
+  if (mq && typeof mq.matches === 'boolean') return mq.matches;
+  return window.innerHeight > window.innerWidth;
+}
+function updateRotateMask() {
+  if (rotateMask) rotateMask.classList.toggle('show', isMobileDevice() && isPortrait());
+}
+window.addEventListener('resize', updateRotateMask);
+window.addEventListener('orientationchange', updateRotateMask);
+updateRotateMask();
+
+// ---------- 5 组循环色调：青绿(冷) / 暖金 / 玫瑰金粉 / 圣诞红 / 冰蓝；每次重构顺次切换 ----------
+const PALETTES = [
+  {
+    name: '青绿',
+    grad: [[188, 60, 80], [187, 64, 72], [188, 68, 64], [183, 66, 56], [173, 62, 49], [162, 58, 41]],
+    balls: ['#ffd166', '#ffffff', '#7fe3d8', '#ff9ec4'],
+    gifts: ['#7fc7c9', '#d9b36c', '#6fb89b', '#9d8fd6'],
+    deer: '#7fe3d8'
+  },
+  {
+    name: '暖金',
+    grad: [[45, 32, 84], [43, 30, 76], [40, 26, 68], [38, 23, 60], [35, 21, 51], [32, 19, 43]],
+    balls: ['#fff8e8', '#ffe36e', '#e8d5b0', '#ffd166'],
+    gifts: ['#d4b888', '#c2a878', '#8a744f', '#e8d5b0'],
+    deer: '#ffd166'
+  },
+  {
+    name: '玫瑰金',
+    grad: [[348, 52, 72], [345, 54, 67], [350, 50, 62], [342, 56, 58], [335, 58, 52], [328, 60, 46]],
+    balls: ['#ffeef4', '#ffdce8', '#d99aaf', '#c97a94'],
+    gifts: ['#d99aaf', '#b87890', '#8c4a63', '#c97a94'],
+    deer: '#ffdce8'
+  },
+  {
+    name: '圣诞红',
+    grad: [[12, 70, 80], [10, 72, 72], [7, 74, 64], [5, 76, 56], [3, 78, 48], [0, 80, 41]],
+    balls: ['#ffd166', '#ffffff', '#ff8a80', '#7fe3d8'],
+    gifts: ['#d9534f', '#6fb89b', '#d9b36c', '#9d8fd6'],
+    deer: '#ff6b6b'
+  },
+  {
+    name: '冰蓝',
+    grad: [[210, 58, 82], [208, 62, 74], [206, 66, 66], [204, 68, 58], [202, 66, 50], [200, 64, 42]],
+    balls: ['#ffffff', '#bfe3ff', '#e0f2ff', '#ffd166'],
+    gifts: ['#8fb8d9', '#b8cfe0', '#7f9fb8', '#d9e8f2'],
+    deer: '#9adcff'
+  }
+];
+let palIdx = 0;                                   // 当前色调索引
+let gradCur = PALETTES[0].grad.map(s => [...s]);  // 当前树体渐变（可插值）
+let gradFrom = null, gradTo = null, palT = 1;     // 颜色过渡状态
+
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeInOutCubic = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const rgbA = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
+
+function gradHSL(t) {
+  t = Math.max(0, Math.min(1, t));
+  const seg = t * (gradCur.length - 1);
+  const i = Math.min(gradCur.length - 2, Math.floor(seg));
+  const k = seg - i;
+  const a = gradCur[i], b = gradCur[i + 1];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+// 重构时切到下一组色调（顺次循环），并即时更新装饰球/礼物颜色
+function nextPalette() {
+  palIdx = (palIdx + 1) % PALETTES.length;
+  gradFrom = gradCur.map(s => [...s]);
+  gradTo = PALETTES[palIdx].grad;
+  palT = 0;
+  const pal = PALETTES[palIdx];
+  balls.forEach((b, i) => b.color = pal.balls[i % pal.balls.length]);
+  treeGifts.forEach((g, i) => g.color = pal.gifts[i % pal.gifts.length]);
+  floorGifts.forEach((g, i) => g.color = pal.gifts[(i + 2) % pal.gifts.length]);
+}
+
+// 每帧推进树体渐变过渡，完成后重建光晕精灵
+function updatePalette(dt) {
+  if (palT >= 1) return;
+  palT = Math.min(1, palT + dt * 1.2);
+  const e = easeOutCubic(palT);
+  for (let i = 0; i < gradCur.length; i++) {
+    for (let j = 0; j < 3; j++) {
+      gradCur[i][j] = gradFrom[i][j] + (gradTo[i][j] - gradFrom[i][j]) * e;
+    }
+  }
+  if (palT >= 1) buildSprites();
+}
+
+// ---------- 光晕精灵（只给点缀粒子和烟花用） ----------
+function makeSprite(radius, h, s, l) {
+  const c = document.createElement('canvas');
+  c.width = c.height = radius * 2;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(radius, radius, 0, radius, radius, radius);
+  grad.addColorStop(0, `hsla(${h},${s}%,${Math.min(96, l + 18)}%,1)`);
+  grad.addColorStop(.35, `hsla(${h},${s}%,${l}%,.85)`);
+  grad.addColorStop(1, `hsla(${h},${s}%,${l}%,0)`);
+  g.fillStyle = grad; g.fillRect(0, 0, radius * 2, radius * 2);
+  return c;
+}
+function buildSprites() {
+  sprites = [];
+  for (let i = 0; i < 16; i++) {
+    const [h, s, l] = gradHSL(i / 15);
+    sprites.push(makeSprite(10, h, s, l));
+  }
+  glowWhite = makeSprite(12, 0, 0, 92);
+  glowGold  = makeSprite(12, 45, 100, 62);
+  glowPink  = makeSprite(12, 340, 95, 68);
+  glowPurple = makeSprite(12, 275, 85, 68);
+  glowTeal  = makeSprite(12, 175, 80, 62);
+  buildCrossSprites();
+}
+
+// ---------- 基础十字星多档精灵：预渲染各色带×各尺寸档，绘制近 1:1 缩放（锐利且快） ----------
+const CROSS_SIZES = [2, 3, 4.5, 6.5, 9.5, 14, 20, 30];   // 短臂长度档位(px)
+function paintCross(g, size, color) {
+  // 在给定上下文 g 上画 alpha=1 的 1:1 十字星（中心在原点），圆片亮度烘焙 25%
+  const wMax = size * 0.18;
+  const N = 24;
+  const arms = [
+    { dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 }
+  ];
+  g.strokeStyle = color;
+  g.lineCap = 'round';
+  for (const { dx, dy } of arms) {
+    for (let i = 0; i < N; i++) {
+      const d0 = i / N, d1 = (i + 1) / N;
+      const w = wMax * (1 - (d0 + d1) / 2);
+      const a0 = Math.pow(1 - d0, 3), a1 = Math.pow(1 - d1, 3);
+      const aa = (a0 + a1) / 2;
+      if (aa <= 0.004) continue;
+      g.globalAlpha = clamp01(aa);
+      g.lineWidth = Math.max(0.3, w);
+      g.beginPath();
+      g.moveTo(dx * size * d0, dy * size * d0);
+      g.lineTo(dx * size * d1, dy * size * d1);
+      g.stroke();
+    }
+  }
+  const R = size * 0.56;
+  const DISC_N = 13;
+  const step = R / DISC_N;
+  g.fillStyle = color;
+  for (let i = 0; i < DISC_N; i++) {
+    const r = R - i * step;
+    g.globalAlpha = 0.25;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function buildCrossSprites() {
+  crossSprites = [];
+  for (let b = 0; b < 16; b++) {
+    const [h, s, l] = gradHSL(b / 15);
+    const color = `hsl(${h},${s}%,${Math.min(82, l + 12)}%)`;
+    const row = [];
+    for (const sz of CROSS_SIZES) {
+      const pad = Math.ceil(sz * 2.4);
+      const c = document.createElement('canvas');
+      c.width = c.height = pad;
+      const g = c.getContext('2d');
+      g.translate(pad / 2, pad / 2);
+      paintCross(g, sz, color);
+      row.push(c);
+    }
+    crossSprites.push(row);
+  }
+}
+function pickCrossSprite(size) {
+  let idx = 0, best = Infinity;
+  for (let i = 0; i < CROSS_SIZES.length; i++) {
+    const d = Math.abs(CROSS_SIZES[i] - size);
+    if (d < best) { best = d; idx = i; }
+  }
+  return idx;
+}
+
+// ---------- 基础粒子替换：用分型十字星(6/7号)缩小到20%，替换部分沙粒（先25%） ----------
+const CROSS_RATIO = 0.25;       // 替换比例：0.25 = 四分之一沙粒换成十字星
+const CROSS_SIZE_FACTOR = 5;    // 十字星臂长 = 沙粒半径 × 该系数（≈ demo 里 size 50 的 20% 大小）
+const CROSS_VECTOR_MIN = 1.0;   // 沙粒尺寸超过此值的大十字星用矢量(精致)，否则用 sprite(省)；调它平衡性能/质量
+const BALL_CROSS_FACTOR = 2;    // 装饰球替换：十字星短臂 = 球半径 × 该系数（≈ demo size 50 的 50% 大小）
+const PARTICLE_BRIGHTNESS = 0.8;   // 圣诞树粒子亮度系数：呼吸十字星 + 普通沙粒统一降到 80%
+const TRAIL_NODES = 24;            // 拖尾粒子历史节点数（拖尾长度）
+const TRAIL_SAMPLE = 6;            // 每移动多少屏幕像素采样一个拖尾节点
+
+// ---------- 场景构建 ----------
+function buildTree() {
+  particles = [];
+  const LAYERS = 72;
+  for (let l = 0; l < LAYERS; l++) {
+    const t = 0.02 + (l / (LAYERS - 1)) * 0.98;
+    const count = Math.round(10 + t * 44);
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - .5) * .22;
+      // 四周汇聚入场：随机从上下左右前方之一飞来（世界坐标绝对散布位置）
+      const dir = Math.floor(Math.random() * 5);
+      const rx = (Math.random() - .5) * TREE_R * 12;
+      const ry = (Math.random() - .5) * TREE_H * 6;
+      const rz = (Math.random() - .5) * TREE_R * 12;
+      let spawnX, spawnY, spawnZ;
+      if (dir === 0)      { spawnX = rx; spawnY = TREE_H * 5.4;  spawnZ = rz; }   // 上方
+      else if (dir === 1) { spawnX = rx; spawnY = -TREE_H * 5.4; spawnZ = rz; }   // 下方
+      else if (dir === 2) { spawnX = -TREE_R * 9; spawnY = ry;  spawnZ = rz; }    // 左方
+      else if (dir === 3) { spawnX = TREE_R * 9;  spawnY = ry;  spawnZ = rz; }    // 右方
+      else                { spawnX = rx; spawnY = ry; spawnZ = TREE_R * 9; }      // 前方(靠近观察者)
+      const sz = .55 + Math.random() * .55;   // 沙粒基础尺寸（size 与 crossVector 共用）
+      particles.push({
+        t,                              // 目标高度参数
+        angle,                          // 目标角度
+        spawnX, spawnY, spawnZ,         // 四周汇聚入场的起始散布位置
+        delay: t * .55,                 // 底层先成型、顶层后汇聚
+        r: treeRadius(t) * (0.96 + Math.random() * .08),
+        band: Math.min(15, Math.floor(t * 16)),
+        phase: Math.random() * Math.PI * 2,
+        blink: .8 + Math.random() * 1.6,
+        size: sz,                       // 沙粒基础尺寸
+        // 环绕落点按树层级映射成多层环：树顶→内环上方、树底→外环下方，保留结构对应
+        orbitR: TREE_R * (3.0 + t * .6) + (Math.random() - .5) * TREE_R * .3,
+        orbitY: (0.5 - t) * TREE_H * 1.7 + (Math.random() - .5) * 8,
+        morphDelay: Math.random(),                              // 解体/重构错峰：值小先动，形成波
+        arcAmp: TREE_R * (.5 + Math.random() * .7),             // 弧线径向拱起幅度
+        velBoost: Math.random() < .55 ? .4 + Math.random() * .6 : 0,  // 速度外扩响应系数：约一半粒子明显外扩，其余不动
+        cross: Math.random() < CROSS_RATIO,                            // 是否用分型十字星(6/7号)替换
+        crossPeriod: Math.random() < .5 ? 1 : 1.5,                     // 呼吸周期：6号1s / 7号1.5s
+        crossVector: sz > CROSS_VECTOR_MIN                             // 大十字星矢量绘制，小十字星 sprite
+      });
+    }
+  }
+  // 卫星态高亮粒子：解体后渐显，补充环绕态因分散而变暗的星光（亮度+20%）
+  satGlow = [];
+  for (let i = 0; i < 1000; i++) {
+    satGlow.push({
+      angle: Math.random() * Math.PI * 2,
+      orbitR: TREE_R * (3.0 + Math.random() * .6),        // 与主粒子环绕半径一致
+      orbitY: (Math.random() * 2 - 1) * TREE_H * .85,     // 与主粒子环绕高度一致
+      band: Math.floor(Math.random() * 16),
+      size: .5 + Math.random() * .6,
+      phase: Math.random() * Math.PI * 2,
+      blink: .8 + Math.random() * 1.6,
+      delay: Math.random(),                                // 渐显错峰
+      velBoost: Math.random() < .55 ? .4 + Math.random() * .6 : 0   // 与主粒子同步的速度外扩响应
+    });
+  }
+  // 前景飞来的大粒子（35 个，原 50 减少 30%）：入场时初始大小≈星星，从全屏四周接近树，到达缩到沙粒大小
+  // 全体 35 个均为 7 号十字星（不再保留圆片），每个放大 200%~300%
+  frontGlow = [];
+  for (let i = 0; i < 35; i++) {
+    const ft = Math.random();
+    frontGlow.push({
+      t: ft,
+      angle: Math.random() * Math.PI * 2,
+      targetR: treeRadius(ft) * (0.96 + Math.random() * .08),
+      nx: Math.random(),                          // 起始：全屏归一化 x
+      ny: Math.random(),                          // 起始：全屏归一化 y
+      delay: Math.random() * .6,                  // 错峰（入场前 60% 内启动）
+      size: .55 + Math.random() * .55,
+      phase: Math.random() * Math.PI * 2,
+      blink: .8 + Math.random() * 1.6,
+      band: Math.floor(Math.random() * 16),
+      cross: true,                                // 全体均为 7 号十字星
+      crossScale: 2 + Math.random()               // 十字星放大 200%~300%
+    });
+  }
+  // 螺旋上升的拖尾粒子：严格沿 4 层螺旋轨道绕树上升（金白青）
+  risingGlow = [];
+  const trailColors = [[255,238,178], [255,220,138], [244,198,100], [255,210,130], [250,226,160]];  // 金色系
+  const HELIXES = 1, PER_HELIX = 44;      // 1 条螺旋，44 个粒子（临时看效果）
+  for (let k = 0; k < HELIXES; k++) {
+    const helixOffset = k * Math.PI / 2;  // 4 条螺旋相位各差 90°
+    for (let i = 0; i < PER_HELIX; i++) {
+      risingGlow.push({
+        t: i / PER_HELIX,                 // 沿高度严格均匀分布
+        helixOffset,                      // 固定相位（取代随机 phase，保证严格贴轨）
+        speed: .05 + Math.random() * .07, // 上升速度
+        color: trailColors[i % trailColors.length],
+        size: 4 + Math.random() * 4,      // 拖尾星尺寸基准(≈demo的33%)
+        trail: [],                        // 屏幕历史轨迹节点(最新在前)
+        trailDist: 0                      // 距离采样累计
+      });
+    }
+  }
+  balls = [];
+  for (let i = 0; i < 26; i++) {
+    balls.push({
+      t: .14 + Math.random() * .82,
+      angle: Math.random() * Math.PI * 2,
+      color: BALL_COLORS[i % BALL_COLORS.length],
+      radius: 1.6 + Math.random() * 1.1,
+      delay: Math.random() * 1.8,          // 螺旋构建完成后的随机延迟（秒）
+      fadeIn: .5 + Math.random() * 1.2,    // 淡入时长（秒）
+      crossType: i % 2,                    // 0=2'(横臂×2) / 1=3'(竖臂×2) 交替
+      crossPeriod: Math.random() < .5 ? 1 : 1.5   // 呼吸周期
+    });
+  }
+  treeGifts = [];
+  for (let i = 0; i < 6; i++) {
+    treeGifts.push({
+      t: .35 + Math.random() * .55,
+      angle: Math.random() * Math.PI * 2,
+      size: 3.2 + Math.random() * 1.8,
+      color: GIFT_COLORS[i % GIFT_COLORS.length]
+    });
+  }
+  floorGifts = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + .6;
+    const rr = TREE_R * (.25 + Math.random() * .45);
+    floorGifts.push({
+      x: Math.cos(a) * rr, z: Math.sin(a) * rr,
+      size: 4.5 + Math.random() * 2,
+      color: GIFT_COLORS[(i + 2) % GIFT_COLORS.length]
+    });
+  }
+  bows = [];
+  for (let i = 0; i < 9; i++) {
+    bows.push({ t: .2 + Math.random() * .72, angle: Math.random() * Math.PI * 2, size: 1.8 + Math.random() * .8 });
+  }
+  // 顶端粒子五角星：固定轮廓粒子（沿十条边均匀分布）+ 少量流动亮点
+  starDust = [];
+  const PER_EDGE = 12;
+  for (let e = 0; e < 10; e++) {
+    for (let k = 0; k < PER_EDGE; k++) {
+      starDust.push({
+        edge: e, frac: k / PER_EDGE,
+        gold: Math.random() < .6,
+        phase: Math.random() * Math.PI * 2,
+        r: 1.7 + Math.random() * 1.3
+      });
+    }
+  }
+  for (let i = 0; i < 14; i++) {
+    starDust.push({
+      flow: true, progress: Math.random(),
+      speed: .05 + Math.random() * .06,
+      gold: i % 2 === 0,
+      phase: Math.random() * Math.PI * 2,
+      r: 2.3 + Math.random() * 1.1
+    });
+  }
+}
+
+// 五角星十个顶点（外/内交替），单位坐标
+const STAR_PTS = (() => {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? 1 : 0.42;
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+  }
+  return pts;
+})();
+
+function buildSky() {
+  stars = Array.from({ length: 90 }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    r: .4 + Math.random() * 1.1, phase: Math.random() * Math.PI * 2, sp: .5 + Math.random()
+  }));
+  snows = Array.from({ length: 165 }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    r: .7 + Math.random() * 1.8, sp: 14 + Math.random() * 34,
+    phase: Math.random() * Math.PI * 2, swing: 10 + Math.random() * 22,
+    img: Math.random() < 0.85,          // 85% 用雪花图片（其余 15% 保留圆点）
+    size: 9 + Math.random() * 12,       // 雪花图片显示大小（px）
+    scale: Math.random() < 0.7 ? 0.7 : 1,   // 随机 70% 缩小到现在的 70%
+    keep: Math.random() < 0.2,              // 20% 在卫星模式保留（其余 80% 解体时淡出）
+    spin: Math.random() < 0.5 ? (Math.random() < 0.5 ? 1.8 : -1.8) : 0,  // 50% 自旋（绕垂直轴），随机左右旋
+    spinA: Math.random() * Math.PI * 2      // 自旋初始角度
+  }));
+}
+
+// 雪花图片（85% 飘雪用：白色实心 + 6 菱形镂空 + 透明背景，data URI 内联）
+const snowImg = new Image();
+snowImg.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAD8AAABHCAYAAACwLp9zAAAB60lEQVR42u1bSRLDMAjz/z+tXtvpYhAyTh1lJoe26dgCswkyAIxN9/O1ZQ/D4A3e4A3e4NeAjYDHqeCfwc4+Hwt+dh1p85cBvtPhbQXdDR5Jh4cTwUcdHu7s8GCHdwB4kA4Pp4BnHF4b+F+LVTcC0uFBHF3efoss+un77Oaw0OF92xtme4jYYAQ8iNiOgu0jCf7jOlkNsQuyDo9VREi42WNaljZzPCeVXwZ82NtXwEekr/jPIIROg4/6hSwwRkDlxElVd0eJiexGVeDDxx7JzTOsTFQ71dyAsnkUTkQ0S2OfUYXLUSUeusGzuQqV22dicTZTyz6T0XJIAAoWhnFgv7SqXkda1TGnoRo+y1quggcRCVZdEjJUVSpWtZ2JHrM9tJEZTLyulLRS2quLd1fX8xIhXBV4iwCs+aa20xE2D0ExtCKkOc53xPmrZnjyOA+Si1+V28s6Pq7qXM9r52l2MzlgbV5xzDs4PMYMKPY229KqCFDB3oYE3MXbr6TEpbx9pm10tY6NBPyqXh029uqm4Fd1aav1wNIuLUQLspRXhpqSdYy7JjNWzt7S5pSZYYG45mfydcUc/4vmbz+N1T13OwhbP2LqWmXrftnAU9d/BP528/Z+r84O74YOz+/VEQWTHZ7BG7zBG7zBF+8H2kSvcoUxPWoAAAAASUVORK5CYII=';
+
+// ---------- 相册：28 张照片的存储（把某条 src 换成真实照片路径，该框即显示真实照片） ----------
+// 每张 { id, src, hue, ratio }：src 为真实照片路径（如 'photos/1.jpg'），hue 为当前占位显示的色相，
+// ratio 为宽高比（宽/高）。真实照片加载后按 img 实际宽高比覆盖，这里只是占位预设。
+const PHOTO_ALBUM = (() => {
+  const HUES = [12, 40, 65, 95, 130, 165, 195, 225, 255, 285, 315, 345];   // 12 组柔和色相
+  const RATIOS = [4 / 3, 16 / 9, 3 / 2, 1, 3 / 4, 9 / 16];                  // 横版/方/竖版常见比例
+  const album = [];
+  for (let i = 0; i < 28; i++) {
+    album.push({
+      id: i,
+      src: '',                                  // 真实照片路径，留空则用占位色渐变
+      hue: HUES[i % HUES.length] + (i % 4) * 8, // 占位色相，错开避免相邻同色
+      ratio: RATIOS[i % RATIOS.length]          // 占位宽高比（真实照片加载后覆盖）
+    });
+  }
+  return album;
+})();
+
+// Fisher–Yates 洗牌（返回打乱后的副本），用于随机抽取不重复照片
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- 卫星轨迹中的照片框（白色描边小框，内部为随机不重复的照片占位） ----------
+function buildPhotoFrames() {
+  focusIndex = -1; focusPull = 0; focusZoom = 0; photoOpen = false;   // 重建时清除选中与聚焦状态
+  const n = 6 + Math.floor(Math.random() * 3);       // 随机 6~8 张
+  const picked = shuffle(PHOTO_ALBUM).slice(0, n);   // 从相册随机抽 n 张，互不重复
+  photoFrames = [];
+  for (let i = 0; i < n; i++) {
+    const photo = picked[i];
+    const base = 22 + Math.random() * 9;             // 较长边基准尺寸（横版取宽、竖版取高）
+    const ratio = photo.ratio || 4 / 3;              // 照片宽高比（宽/高），不限制固定比例
+    const w = ratio >= 1 ? base : base * ratio;
+    const h = ratio >= 1 ? base / ratio : base;
+    photoFrames.push({
+      orbitR: TREE_R * (2.6 + Math.random() * 1.5),  // 环绕半径
+      orbitY: (Math.random() * 2 - 1) * 58,          // 环绕高度（上下分散）
+      angle: (i / n) * Math.PI * 2 + (Math.random() - .5) * .5,   // 均匀分布+抖动，避免重叠
+      w, h,                                          // 宽高按照片自身比例，不再固定 4:3
+      photo                                          // 绑定的相册照片（不重复）
+    });
+  }
+}
+
+// 当前环绕轨迹中「前端最近」（离观察者最近）的照片框索引
+function frontMostFrame() {
+  let best = -1, bestZ = -Infinity;
+  for (let i = 0; i < photoFrames.length; i++) {
+    const f = photoFrames[i];
+    const angle = f.angle + surroundSpin;
+    const x = Math.cos(angle) * f.orbitR;
+    const z = Math.sin(angle) * f.orbitR;
+    const z1 = x * Math.sin(theta) + z * Math.cos(theta);   // 与 project 一致的深度
+    if (z1 > bestZ) { bestZ = z1; best = i; }
+  }
+  return best;
+}
+
+function drawPhotoFrames() {
+  if (morph <= 0.01) return;                         // 仅在卫星环绕形态出现
+  const perspC = FOCAL / (FOCAL + TREE_R);           // 中心透视
+  const targetH = TREE_H * perspC * S;               // 圣诞树视觉高度（放大目标）
+
+  // 高亮框 = 放大目标：捏合锁定 focusIndex 后跟随它，否则实时取最靠前
+  const front = (focusIndex >= 0) ? focusIndex : frontMostFrame();
+
+  for (let i = 0; i < photoFrames.length; i++) {
+    const f = photoFrames[i];
+    const angle = f.angle + surroundSpin;            // 随卫星轨迹整体旋转
+    const x = Math.cos(angle) * f.orbitR;
+    const z = Math.sin(angle) * f.orbitR;
+    const pr = project(x, f.orbitY, z);
+
+    let sx = pr.sx, sy = pr.sy;
+    let fullW = f.w * pr.persp * S * .5;             // 基准视觉全宽
+    let fullH = f.h * pr.persp * S * .5;             // 基准视觉全高
+    let dep = pr.depth;
+
+    // 被选中的框：拉至画面中心 + 放大到接近圣诞树大小
+    if (i === focusIndex && (focusPull > 0 || focusZoom > 0)) {
+      const cx = W * .5, cy = H * .5;
+      sx = pr.sx + (cx - pr.sx) * focusPull;
+      sy = pr.sy + (cy - pr.sy) * focusPull;
+      const thW = targetH * (f.w / f.h);             // 目标全宽（保持宽高比）
+      fullW += (thW - fullW) * focusZoom;
+      fullH += (targetH - fullH) * focusZoom;
+      dep = 1;                                       // 拉到中心后不再随深度变暗
+    }
+
+    // 选中反馈：仅最靠前的框发光提亮（与放大目标 frontMostFrame 一致）
+    const hl = (!photoOpen && i === front) ? 1 : 0;
+    // 重构时照片框要比树体更快消失：morph³ 让它在 morph 刚下降时就快速归零，
+    // 否则树已成型白框还残留（高亮框因 +0.45*hl 尤其明显）
+    const fade = Math.pow(Math.min(1, morph), 3);
+    if (hl > 0.01) {
+      fullW *= 1 + 0.35 * hl * fade;
+      fullH *= 1 + 0.35 * hl * fade;
+    }
+
+    const hw = fullW * .5, hh = fullH * .5;
+    const a = clamp01((.35 + .65 * dep) * fade);
+    const alpha = clamp01(a + 0.45 * hl * fade);     // 高亮框额外变亮
+
+    // 高亮框外发光光晕
+    if (hl > 0.01) {
+      const gs = Math.max(fullW, fullH) * 2.0;
+      ctx.globalAlpha = 0.5 * hl * fade;
+      ctx.drawImage(glowWhite, sx - gs / 2, sy - gs / 2, gs, gs);
+    }
+
+    // 照片内容：有真实照片(img)则绘制，否则用主题色渐变占位（后续替换成真实照片）
+    if (f.photo) {
+      if (f.photo.img) {
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(f.photo.img, sx - hw, sy - hh, fullW, fullH);
+      } else {
+        const h = f.photo.hue;
+        const pg = ctx.createLinearGradient(sx - hw, sy - hh, sx + hw, sy + hh);
+        pg.addColorStop(0, `hsla(${h}, 40%, 72%, 1)`);
+        pg.addColorStop(.55, `hsla(${h}, 46%, 55%, 1)`);
+        pg.addColorStop(1, `hsla(${h}, 50%, 36%, 1)`);
+        ctx.globalAlpha = alpha * .92;
+        ctx.fillStyle = pg;
+        ctx.fillRect(sx - hw, sy - hh, fullW, fullH);
+      }
+    }
+    // 白色描边构成照片小框
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = 'rgba(255,255,255,1)';
+    ctx.lineWidth = Math.max(1.2, fullW * .02) + hl * 1.5;
+    ctx.strokeRect(sx - hw, sy - hh, fullW, fullH);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- 3D 投影 ----------
+function project(x, y, z, spin = 1) {
+  const th = theta * spin;
+  const cos = Math.cos(th), sin = Math.sin(th);
+  const x1 = x * cos - z * sin;
+  const z1 = x * sin + z * cos;
+  const persp = FOCAL / (FOCAL + TREE_R + z1);
+  const depth = Math.max(.12, Math.min(1, .22 + .78 * ((z1 / TREE_R + 1) / 2)));
+  return { sx: CX + x1 * persp * S, sy: CY - y * persp * S, persp, depth };
+}
+// 带弧度的树体轮廓：幂函数让中上部微微外凸（摆脱绝对圆锥），叠加轻微枝叶层叠波动
+function treeRadius(t) {
+  t = Math.max(0, t);
+  return TREE_R * Math.pow(t, 0.82) * (1 + 0.05 * Math.sin(t * Math.PI * 7));
+}
+function surface(t, angle, rScale = 1) {
+  const r = treeRadius(t) * rScale;
+  return { x: Math.cos(angle) * r, y: TREE_H / 2 - t * TREE_H, z: Math.sin(angle) * r };
+}
+function starScreenPos() {
+  const p = project(0, TREE_H / 2 + 5, 0);
+  return { ...p, x: p.sx, y: p.sy };   // 同时提供 x/y 与 sx/sy，避免属性名不匹配导致 NaN
+}
+
+// ---------- 绘制 ----------
+function drawBackground(time) {
+  ctx.fillStyle = '#020205';
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(CX, CY, 30, CX, CY, Math.max(W, H) * .62);
+  glow.addColorStop(0, 'rgba(40,28,60,.28)');
+  glow.addColorStop(.55, 'rgba(12,14,28,.18)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    const a = .25 + .6 * (.5 + .5 * Math.sin(time * s.sp + s.phase));
+    ctx.fillStyle = `rgba(235,240,255,${a})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawSnow(dt) {
+  for (const f of snows) {
+    f.y += f.sp * dt;
+    f.phase += dt;
+    if (f.y > H + 20) { f.y = -20; f.x = Math.random() * W; }
+    // 卫星模式（morph→1）：非 keep 雪花淡出，雪花减少到 20%
+    const fade = f.keep ? 1 : (1 - morph);
+    if (fade <= 0.01) continue;
+    const x = f.x + Math.sin(f.phase) * f.swing * .35;
+    ctx.globalAlpha = (f.r > 1.6 ? .85 : .5) * fade;
+    if (f.img && snowImg.complete) {
+      // 85%：雪花图片（白色实心 + 6 菱形镂空）
+      const s = f.size * f.scale;
+      if (f.spin !== 0) {
+        // 30% 自旋：绕垂直轴（与圆环旋转轴方向一致），水平缩放 cos(角度)
+        f.spinA += f.spin * dt;
+        const cosY = Math.cos(f.spinA);
+        ctx.save();
+        ctx.translate(x, f.y);
+        ctx.scale(cosY, 1);
+        ctx.drawImage(snowImg, -s / 2, -s / 2, s, s * 71 / 63);
+        ctx.restore();
+      } else {
+        ctx.drawImage(snowImg, x - s / 2, f.y - s / 2, s, s * 71 / 63);
+      }
+    } else {
+      // 15%：保留圆点
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.arc(x, f.y, f.r * f.scale, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 分型十字星(6/7号缩小版)：星芒臂 + 多层同心圆片，整体呼吸；分段数随尺寸自适应，兼顾精度与性能
+function drawCrossFractalMini(x, y, size, color, alpha, time, period, hScale = 1, vScale = 1) {
+  const breathe = 0.5 - 0.5 * Math.cos(time * Math.PI * 2 / period);
+  const a = alpha * breathe;
+  if (a <= 0.01) return;
+
+  // 四条星芒臂：三次函数亮度衰减 + 线宽渐变（小尺寸少分段，省性能）；hScale/vScale 拉伸横/竖臂
+  const SEG = Math.max(4, Math.min(14, Math.round(size)));
+  const wMax = size * 0.18;
+  const arms = [
+    { dx: 1, dy: 0, len: size * hScale },
+    { dx: -1, dy: 0, len: size * hScale },
+    { dx: 0, dy: 1, len: size * vScale },
+    { dx: 0, dy: -1, len: size * vScale }
+  ];
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  for (const { dx, dy, len } of arms) {
+    for (let i = 0; i < SEG; i++) {
+      const d0 = i / SEG, d1 = (i + 1) / SEG;
+      const w = wMax * (1 - (d0 + d1) / 2);
+      const a0 = Math.pow(1 - d0, 3), a1 = Math.pow(1 - d1, 3);
+      const aa = a * (a0 + a1) / 2;
+      if (aa <= 0.004) continue;
+      ctx.globalAlpha = clamp01(aa);
+      ctx.lineWidth = Math.max(0.3, w);
+      ctx.beginPath();
+      ctx.moveTo(x + dx * len * d0, y + dy * len * d0);
+      ctx.lineTo(x + dx * len * d1, y + dy * len * d1);
+      ctx.stroke();
+    }
+  }
+  // 中心多层同心圆片：等差递减（层数随尺寸自适应）
+  const DISC = Math.max(4, Math.min(9, Math.round(size * 0.6)));
+  const R = size * Math.min(hScale, vScale) * 0.56;
+  const step = R / DISC;
+  ctx.fillStyle = color;
+  for (let i = 0; i < DISC; i++) {
+    const r = R - i * step;
+    ctx.globalAlpha = clamp01(a * 0.25);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 沙粒主体：按色带分组，小而清晰的实点
+function drawSandParticles(time) {
+  const buildP = clamp01(elapsed / BUILD_SECONDS);
+  const spdBoost = radiusBoost;   // 已在主循环平滑过的外扩因子
+  const byBand = Array.from({ length: 16 }, () => []);
+  for (const p of particles) {
+    const local = clamp01((buildP - p.delay) / (1 - p.delay));
+    const e = easeInOutCubic(local);
+    // 四周汇聚入场（逆向解体）：从上下左右前方散布位置，弧线+缓动汇聚到树形位置
+    const target = surface(p.t, p.angle, p.r / treeRadius(p.t));
+    const spawnBump = Math.sin(e * Math.PI) * p.arcAmp * 3;   // 构成前旋转半径放大 300%
+    const spawnRlen = Math.hypot(p.spawnX, p.spawnZ) || 1e-4;
+    const tree = {
+      x: p.spawnX + (target.x - p.spawnX) * e + (p.spawnX / spawnRlen) * spawnBump,
+      y: p.spawnY + (target.y - p.spawnY) * e + Math.sin(e * Math.PI) * TREE_H * .08,
+      z: p.spawnZ + (target.z - p.spawnZ) * e + (p.spawnZ / spawnRlen) * spawnBump
+    };
+    // 卫星环绕位置（解体状态）；速度越快部分粒子半径越大（离心外扩）
+    const orbitAngle = p.angle + surroundSpin;
+    const orbitRR = p.orbitR * (1 + p.velBoost * spdBoost);
+    const orb = {
+      x: Math.cos(orbitAngle) * orbitRR,
+      y: p.orbitY,
+      z: Math.sin(orbitAngle) * orbitRR
+    };
+    // 树形 ↔ 环绕 过渡：错峰缓动 + 弧线，避免所有粒子同步直线穿插
+    const mm = clamp01((morph - p.morphDelay) / Math.max(1e-4, 1 - p.morphDelay));
+    const me = easeInOutCubic(mm);
+    const rlen = Math.hypot(orb.x, orb.z) || 1e-4;
+    const bump = Math.sin(mm * Math.PI) * p.arcAmp;   // 径向外凸弧，中间点最鼓
+    const pos = {
+      x: tree.x + (orb.x - tree.x) * me + (orb.x / rlen) * bump,
+      y: tree.y + (orb.y - tree.y) * me + Math.sin(mm * Math.PI) * TREE_H * .08,
+      z: tree.z + (orb.z - tree.z) * me + (orb.z / rlen) * bump
+    };
+    const pr = project(pos.x, pos.y, pos.z);
+    const tw = .6 + .4 * Math.sin(time * p.blink + p.phase);
+    let boost = 1;
+    if (wishWave >= 0) {
+      const d = Math.abs(p.t - wishWave);
+      if (d < .05) boost = 2.2;
+    }
+    // 深度暗化收窄（构成后暗部最低 0.55），与前景飞来粒子亮度一致；解体时抬到 1
+    const depthMix = 0.55 + 0.45 * pr.depth + (0.45 - 0.45 * pr.depth) * morph;
+    byBand[p.band].push({
+      x: pr.sx, y: pr.sy,
+      rad: Math.max(.45, p.size * pr.persp * S * .5 * boost),
+      alpha: depthMix * (.5 + .5 * tw) * (.35 + .65 * e) * PARTICLE_BRIGHTNESS,
+      cross: p.cross,                    // 是否用分型十字星(6/7号)替换
+      crossPeriod: p.crossPeriod,        // 呼吸周期：6号1s / 7号1.5s
+      crossVector: p.crossVector         // 大十字星矢量 / 小十字星 sprite
+    });
+  }
+  for (let band = 0; band < 16; band++) {
+    const [h, s, l] = gradHSL(band / 15);
+    const color = `hsl(${h},${s}%,${Math.min(82, l + 12)}%)`;
+    for (const pt of byBand[band]) {
+      if (pt.cross) {
+        if (pt.crossVector) {
+          // 大十字星：矢量绘制，最精致
+          drawCrossFractalMini(pt.x, pt.y, pt.rad * CROSS_SIZE_FACTOR, color, pt.alpha, time, pt.crossPeriod);
+        } else {
+          // 小十字星：贴多档 sprite，整体呼吸
+          const breathe = 0.5 - 0.5 * Math.cos(time * Math.PI * 2 / pt.crossPeriod);
+          const size = pt.rad * CROSS_SIZE_FACTOR;
+          const si = pickCrossSprite(size);
+          const sz = size * 2.4;
+          ctx.globalAlpha = clamp01(pt.alpha * breathe);
+          ctx.drawImage(crossSprites[band][si], pt.x - sz / 2, pt.y - sz / 2, sz, sz);
+        }
+      } else {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = clamp01(pt.alpha);
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 卫星态高亮粒子：解体完成后渐显，补充环绕态因分散而变暗（亮度 +20%）
+function drawSatGlow(time) {
+  const appear = clamp01((morph - 0.7) / 0.3);   // morph 0.7→1 渐显
+  if (appear <= 0) return;
+  const spdBoost = radiusBoost;   // 已在主循环平滑过的外扩因子
+  const byBand = Array.from({ length: 16 }, () => []);
+  for (const p of satGlow) {
+    const oa = p.angle + surroundSpin;
+    const orbitRR = p.orbitR * (1 + p.velBoost * spdBoost);
+    const pr = project(Math.cos(oa) * orbitRR, p.orbitY, Math.sin(oa) * orbitRR);
+    const tw = .6 + .4 * Math.sin(time * p.blink + p.phase);
+    const a = clamp01((appear - p.delay * .4) / .6) * 1.2;   // 错峰渐显 + 亮度高 20%
+    if (a <= 0) continue;
+    byBand[p.band].push({
+      x: pr.sx, y: pr.sy,
+      rad: Math.max(.45, p.size * pr.persp * S * .5),
+      alpha: clamp01(pr.depth * (.5 + .5 * tw) * a)
+    });
+  }
+  for (let band = 0; band < 16; band++) {
+    const [h, s, l] = gradHSL(band / 15);
+    ctx.fillStyle = `hsl(${h},${s}%,${Math.min(82, l + 12)}%)`;
+    for (const pt of byBand[band]) {
+      ctx.globalAlpha = clamp01(pt.alpha);
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.rad, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 前景飞来的大粒子：入场时初始大小≈星星，从全屏四周接近树，到达缩到沙粒大小
+function drawFrontGlow(time) {
+  const buildP = clamp01(elapsed / BUILD_SECONDS);
+  if (buildP >= 1) return;   // 树构成完成后不再显示
+  const starSize = 27;       // 与顶星大小一致
+  for (const p of frontGlow) {
+    const local = clamp01((buildP - p.delay) / (1 - p.delay));
+    if (local <= 0) continue;
+    const e = easeInOutCubic(local);
+    // 目标：树表面屏幕坐标
+    const target = surface(p.t, p.angle, p.targetR / treeRadius(p.t));
+    const tpr = project(target.x, target.y, target.z);
+    // 起始：全屏像素坐标
+    const startX = p.nx * W, startY = p.ny * H;
+    // 屏幕坐标插值 + 垂直弧（轨迹略微弯曲）
+    const bump = Math.sin(e * Math.PI);
+    const px = startX + (tpr.sx - startX) * e;
+    const py = startY + (tpr.sy - startY) * e + bump * TREE_H * S * .08;
+    // 大小：星星大小 → 沙粒大小
+    const sandSize = p.size * tpr.persp * S * .5;
+    const rad = starSize * (1 - e) + sandSize * e;
+    const tw = .6 + .4 * Math.sin(time * p.blink + p.phase);
+    const [h, s, l] = gradHSL(p.band / 15);
+    const color = `hsl(${h},${s}%,${Math.min(82, l + 12)}%)`;
+    const alpha = clamp01((.5 + .5 * tw) * (.4 + .6 * e));
+    const r = Math.max(.45, rad);
+    if (p.cross) {
+      // 7 号分型十字星（1.5s 呼吸）：放大 200%~300%（臂长=半径×放大倍数）
+      drawCrossFractalMini(px, py, r * p.crossScale, color, alpha, time, 1.5);
+    } else {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 拖尾粒子：中心圆 + 沿历史轨迹弯曲渐隐的尾巴
+function drawTrailStar(g, alpha, size) {
+  const c = g.color;
+  // 中心叠加圆粒子（径向渐变光晕）
+  const dotR = size * 0.4;
+  const grad = ctx.createRadialGradient(g.lx, g.ly, 0, g.lx, g.ly, dotR);
+  grad.addColorStop(0, rgbA(c, alpha));
+  grad.addColorStop(1, rgbA(c, 0));
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(g.lx, g.ly, dotR, 0, Math.PI * 2); ctx.fill();
+
+  // 拖尾：当前中心 + 历史节点连成弯曲尾巴，线宽/亮度沿尾渐隐
+  const nodes = [{ x: g.lx, y: g.ly }, ...g.trail];
+  const wMax = size * 0.18;
+  const n = nodes.length;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < n - 1; i++) {
+    const t = i / Math.max(1, n - 1);
+    const w = wMax * (1 - t);
+    const a = alpha * Math.pow(1 - t, 3);
+    if (a <= 0.004) continue;
+    ctx.strokeStyle = rgbA(c, a);
+    ctx.lineWidth = Math.max(0.15, w);
+    ctx.beginPath();
+    ctx.moveTo(nodes[i].x, nodes[i].y);
+    ctx.lineTo(nodes[i + 1].x, nodes[i + 1].y);
+    ctx.stroke();
+  }
+}
+
+// 螺旋上升的拖尾粒子（替换原光晕点缀）
+function drawRisingGlow(dt) {
+  if (elapsed < BUILD_SECONDS * .4) return;      // 构建初期先不出现
+  const intact = 1 - morph;   // 树成型度（0=解体/未成型，1=完全成型）
+  // 树成型 ≥40% 后螺旋粒子才渐入，避免重构时过早出现拖尾
+  const fade = clamp01((elapsed - BUILD_SECONDS * .4) / 1.2) * clamp01((intact - .4) / .6);
+  if (fade <= 0) return;
+  const moving = morph > 0.02;   // 解体/重构过渡中，投影中心在移动 → 不积累拖尾，避免假拖尾
+  for (const g of risingGlow) {
+    g.t -= g.speed * dt;
+    if (g.t < .02) {
+      g.t = 1;                       // 循环到底部
+      g.trail.length = 0;            // 清空拖尾，避免顶→底瞬移画出直线
+      g.trailDist = 0;
+      g.lx = undefined;              // 重置上一步位置
+    }
+    const angle = (1 - g.t) * 4.3 * Math.PI * 2 * SPIN_SIGN + g.helixOffset;
+    const pos = surface(g.t, angle, 1.04 * 1.3);   // 螺旋轨道半径放大 30%（不再紧贴树）
+    const pr = project(pos.x, pos.y, pos.z);
+    const alpha = (.2 + .8 * pr.depth * pr.depth) * fade;   // 后方更暗、前方亮，强化前后层次
+    const size = g.size * pr.persp * S;   // 拖尾星尺寸基准(dotR=size*0.4)，≈demo的33%
+    // 按屏幕移动距离采样拖尾节点；树整体移动中（解体/重构）不积累，避免假拖尾
+    if (moving) {
+      g.trail.length = 0;
+      g.trailDist = 0;
+    } else if (g.lx !== undefined) {
+      g.trailDist += Math.hypot(pr.sx - g.lx, pr.sy - g.ly);
+      if (g.trailDist >= TRAIL_SAMPLE) {
+        g.trail.unshift({ x: g.lx, y: g.ly });
+        if (g.trail.length > TRAIL_NODES) g.trail.pop();
+        g.trailDist = 0;
+      }
+    }
+    g.lx = pr.sx; g.ly = pr.sy;
+    drawTrailStar(g, alpha, size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBalls(time) {
+  const intact = 1 - morph;
+  if (intact <= 0) return;
+  for (const b of balls) {
+    // 螺旋构建完成后，按各自随机延迟不规则地渐渐显现
+    const appear = clamp01((elapsed - BUILD_SECONDS - b.delay) / b.fadeIn);
+    if (appear <= 0) continue;
+    const pos = surface(b.t, b.angle, 1.03);
+    const pr = project(pos.x, pos.y, pos.z);
+    const rad = b.radius * pr.persp * S * (.5 + .5 * appear);
+    const depth = .3 + .7 * pr.depth;
+    // 装饰球 → 替换成 2'(横臂×2)/3'(竖臂×2) 十字星，缩小到 50%，整体呼吸
+    const hS = b.crossType === 0 ? 2 : 1;
+    const vS = b.crossType === 1 ? 2 : 1;
+    drawCrossFractalMini(pr.sx, pr.sy, rad * BALL_CROSS_FACTOR, b.color, depth * appear * intact * PARTICLE_BRIGHTNESS, time, b.crossPeriod, hS, vS);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) + amt, g = ((n >> 8) & 255) + amt, b = (n & 255) + amt;
+  r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b));
+  return `rgb(${r},${g},${b})`;
+}
+function drawIsoBox(x, y, w, h, color, alpha) {
+  ctx.globalAlpha = alpha;
+  const sh = h * .42;
+  ctx.fillStyle = shade(color, 35);
+  ctx.beginPath();
+  ctx.moveTo(x, y - h); ctx.lineTo(x + w, y - h + sh); ctx.lineTo(x, y - h + sh * 2); ctx.lineTo(x - w, y - h + sh);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(color, 0);
+  ctx.beginPath();
+  ctx.moveTo(x - w, y - h + sh); ctx.lineTo(x, y - h + sh * 2); ctx.lineTo(x, y + h); ctx.lineTo(x - w, y + h - sh);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(color, -28);
+  ctx.beginPath();
+  ctx.moveTo(x + w, y - h + sh); ctx.lineTo(x, y - h + sh * 2); ctx.lineTo(x, y + h); ctx.lineTo(x + w, y + h - sh);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,238,205,.9)';
+  ctx.fillRect(x - w * .12, y - h + sh, w * .24, h * 2 - sh);
+  ctx.globalAlpha = 1;
+}
+
+function drawGifts() {
+  const appear = clamp01((elapsed - BUILD_SECONDS * .7) / 1.4);
+  if (appear <= 0) return;
+  const intact = 1 - morph;
+  for (const g of treeGifts) {
+    const pos = surface(g.t, g.angle, 1.04);
+    const pr = project(pos.x, pos.y, pos.z);
+    const w = g.size * pr.persp * S * .5;
+    drawIsoBox(pr.sx, pr.sy, w, w * .85, g.color, (.25 + .75 * pr.depth) * appear * intact);
+  }
+  for (const g of floorGifts) {
+    const pr = project(g.x, -TREE_H / 2 + 1, g.z);
+    const w = g.size * pr.persp * S * .55;
+    drawIsoBox(pr.sx, pr.sy, w, w * .9, g.color, .9 * appear * intact);
+  }
+}
+
+function drawBows() {
+  const intact = 1 - morph;
+  if (intact <= 0) return;
+  for (const b of bows) {
+    const pos = surface(b.t, b.angle, 1.05);
+    const pr = project(pos.x, pos.y, pos.z);
+    const sz = b.size * pr.persp * S * 2.2;
+    ctx.globalAlpha = (.3 + .7 * pr.depth) * intact;
+    ctx.drawImage(glowGold, pr.sx - sz / 2, pr.sy - sz / 2, sz, sz);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 顶端粒子五角星（纯 arc 双层光晕，无 shadowBlur，保证流畅与可见）
+function drawStarDust(time, dt) {
+  const appear = clamp01((elapsed - BUILD_SECONDS * .4) / 1.2) * (1 - morph);
+  if (appear <= 0) return;
+  const c = starScreenPos();
+  const wishBoost = wishWave > .82 ? .35 : 0;
+  const breathe = 1 + .08 * Math.sin(time * 2) + wishBoost;
+  const R = 27 * breathe * (.25 + .75 * appear);
+
+  // 金色星芒光晕：直接径向渐变，不依赖离屏 canvas
+  const haloR = R * 3.4;
+  const hg = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, haloR);
+  hg.addColorStop(0, `rgba(255,214,140,${.42 * appear})`);
+  hg.addColorStop(.5, `rgba(255,190,110,${.16 * appear})`);
+  hg.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.arc(c.x, c.y, haloR, 0, Math.PI * 2); ctx.fill();
+
+  const ptOnStar = (edge, frac) => {
+    const a = STAR_PTS[edge], b = STAR_PTS[(edge + 1) % 10];
+    return { x: (a[0] * (1 - frac) + b[0] * frac) * R, y: (a[1] * (1 - frac) + b[1] * frac) * R };
+  };
+
+  // 固定轮廓粒子 + 流动亮点
+  for (const p of starDust) {
+    let q, rad = p.r;
+    if (p.flow) {
+      p.progress += p.speed * dt;
+      if (p.progress >= 1) p.progress -= 1;
+      const edge = Math.floor(p.progress * 10) % 10;
+      q = ptOnStar(edge, p.progress * 10 - edge);
+    } else {
+      q = ptOnStar(p.edge, p.frac);
+    }
+    const tw = .65 + .35 * Math.sin(time * 2.4 + p.phase);
+    const px = c.x + q.x, py = c.y + q.y;
+    const pr = Math.max(.9, rad * breathe * (.6 + .4 * appear));
+    // 光晕层（轻量模拟，替代高开销 shadowBlur）
+    ctx.globalAlpha = appear * tw * .2;
+    ctx.fillStyle = p.gold ? '#ffd27a' : '#fff6e0';
+    ctx.beginPath(); ctx.arc(px, py, pr * 2.6, 0, Math.PI * 2); ctx.fill();
+    // 实心亮点
+    ctx.globalAlpha = appear * tw;
+    ctx.fillStyle = p.gold ? '#ffd98a' : '#fffaf0';
+    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 中心亮心（双层光晕，无 shadowBlur）
+  ctx.globalAlpha = appear * (.8 + .2 * Math.sin(time * 2));
+  ctx.fillStyle = '#fff2cc';
+  ctx.beginPath(); ctx.arc(c.x, c.y, 9 * breathe, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = appear * (.92 + .08 * Math.sin(time * 2));
+  ctx.fillStyle = '#fff8e6';
+  ctx.beginPath(); ctx.arc(c.x, c.y, 3.4 * breathe, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+// 顶星光环：仅烟花后短暂浮现
+function drawHaloRings(dt) {
+  if (ringShow > 0) ringShow = Math.max(0, ringShow - dt * .55);
+  if (ringShow <= 0) return;
+  const c = starScreenPos();
+  // 两个扩散环：匀速向外扩散 + 随半径增大逐渐淡出，到消失半径后循环
+  const RINGS = [
+    { start: 20, end: 60, speed: .5, phase: 0 },     // 环1：消失半径 60
+    { start: 20, end: 48, speed: .5, phase: .5 }     // 环2：消失半径 48，相位错开半周期
+  ];
+  for (const r of RINGS) {
+    const t = (elapsed * r.speed + r.phase) % 1;     // 扩散进度 0~1 循环（匀速）
+    const ringR = r.start + (r.end - r.start) * t;   // 半径匀速增大
+    const alpha = .3 * ringShow * (1 - t);           // 随半径增大逐渐淡出
+    if (alpha <= .01) continue;
+    ctx.strokeStyle = `rgba(255,214,150,${alpha})`;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    const N = 70;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const pr = project(ringR * Math.cos(a), TREE_H / 2 + 7 + ringR * Math.sin(a), 0, 1.1);
+      ctx[i ? 'lineTo' : 'moveTo'](pr.sx, pr.sy);
+    }
+    ctx.stroke();
+  }
+  // 两个动态脉动环：半径随时间变大变小，同平面平行、相位错开 90°（速度 elapsed*2.5 可调）
+  const dynR1 = 36 + 14 * Math.sin(elapsed * 2.5);
+  const dynR2 = 36 + 14 * Math.sin(elapsed * 2.5 + Math.PI / 2);
+  for (const dynR of [dynR1, dynR2]) {
+    ctx.strokeStyle = `rgba(255,214,150,${.42 * ringShow})`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    const M = 70;
+    for (let i = 0; i <= M; i++) {
+      const a = (i / M) * Math.PI * 2;
+      const pr = project(dynR * Math.cos(a), TREE_H / 2 + 7 + dynR * Math.sin(a), 0, 1.1);
+      ctx[i ? 'lineTo' : 'moveTo'](pr.sx, pr.sy);
+    }
+    ctx.stroke();
+  }
+  void c;
+}
+
+function updateGroundFx(dt) {
+  if (elapsed < BUILD_SECONDS) return;
+  if (groundFx.length < 200 && Math.random() < .5) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = TREE_R * (.75 + Math.random() * .3);
+    const pr = project(Math.cos(a) * rr, -TREE_H / 2, Math.sin(a) * rr);
+    groundFx.push({ x: pr.sx, y: pr.sy, vx: (Math.random() - .5) * 26, vy: 12 + Math.random() * 30, life: 1.4 + Math.random(), max: 1.6, band: 12 + (Math.random() * 4 | 0) });
+  }
+  for (let i = groundFx.length - 1; i >= 0; i--) {
+    const p = groundFx[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 14 * dt;
+    if (p.life <= 0) { groundFx.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(0, p.life / p.max) * .7;
+    const sz = 5;
+    ctx.drawImage(sprites[p.band], p.x - sz / 2, p.y - sz / 2, sz, sz);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- 四种烟花 ----------
+const FW_PALETTES = [
+  ['#ff9ec4', '#ffd6e8', '#ff7eb0'],   // 粉
+  ['#ffd166', '#fff3c4', '#ffb03a'],   // 金
+  ['#b39dff', '#e3d6ff', '#8f7bff'],   // 紫
+  ['#7fe3d8', '#d6fff8', '#4fc9bd']    // 青
+];
+function launchFirework(x, y) {
+  ringShow = 1;
+  const scale = 0.8 + Math.random() * 1.2;   // 整体大小随机 0.8~2 倍
+  const type = Math.floor(Math.random() * 4);
+  const pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
+  const pick = () => pal[Math.floor(Math.random() * pal.length)];
+
+  if (type === 0) {
+    // ① 球形炸开
+    for (let i = 0; i < 95; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (70 + Math.random() * 230) * scale;
+      const life = .9 + Math.random() * 1.1;
+      fireworks.push({ kind: 'burst', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life, size: (2.2 + Math.random() * 2.4) * scale, color: pick() });
+    }
+  } else if (type === 1) {
+    // ② 整齐光环
+    const N = 72, sp = (190 + Math.random() * 60) * scale;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const jitter = .85 + Math.random() * .3;
+      const life = 1.1 + Math.random() * .4;
+      fireworks.push({ kind: 'ring', x, y, vx: Math.cos(a) * sp * jitter, vy: Math.sin(a) * sp * jitter, life, max: life, size: (2.4 + Math.random() * 1.4) * scale, color: pick() });
+    }
+  } else if (type === 2) {
+    // ③ 金柳垂坠：向上喷发后受重力落下
+    for (let i = 0; i < 66; i++) {
+      const a = -Math.PI / 2 + (Math.random() - .5) * 1.5;
+      const sp = (150 + Math.random() * 200) * scale;
+      const life = 1.9 + Math.random() * .9;
+      fireworks.push({ kind: 'willow', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life, size: (2 + Math.random() * 2) * scale, color: pick() });
+    }
+  } else {
+    // ④ 闪钻碎星：慢速扩散 + 明暗闪烁
+    for (let i = 0; i < 58; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (35 + Math.random() * 95) * scale;
+      const life = 1.2 + Math.random() * .8;
+      fireworks.push({ kind: 'twinkle', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life, size: (1.8 + Math.random() * 2) * scale, color: pick(), phase: Math.random() * Math.PI * 2 });
+    }
+  }
+}
+function updateFireworks(dt) {
+  for (let i = fireworks.length - 1; i >= 0; i--) {
+    const p = fireworks[i];
+    p.life -= dt;
+    if (p.life <= 0) { fireworks.splice(i, 1); continue; }
+    const gravity = p.kind === 'willow' ? 300 : 220;
+    p.vy += gravity * dt;
+    const drag = Math.pow(.985, dt * 60);
+    p.vx *= drag; p.vy *= drag;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    let alpha = p.life / p.max;
+    if (p.kind === 'twinkle') alpha *= .35 + .65 * (.5 + .5 * Math.sin(p.life * 22 + p.phase));
+    const rad = p.size * (p.kind === 'ring' ? 1 : .6 + .5 * alpha);
+    const a = clamp01(alpha);
+    ctx.globalAlpha = a * .25;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad * 2.3, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- 主循环 ----------
+let last = performance.now();
+function frame(nowMs) {
+  const dt = Math.min((nowMs - last) / 1000, .05);
+  const time = nowMs / 1000;
+  last = nowMs;
+  elapsed += dt;
+
+  // 构建期快速左旋汇聚，成型后缓慢左旋
+  const speed = elapsed < BUILD_SECONDS ? ROT_SPEED * 2.4 : ROT_SPEED;
+  theta += dt * speed * SPIN_SIGN;
+  // 手势形态过渡 + 环绕旋转
+  morph += (morphTarget - morph) * Math.min(1, MORPH_SPEED * dt);
+  if (surroundHold > 0) surroundHold = Math.max(0, surroundHold - dt);   // 关闭照片后的卫星缓冲倒计时
+  // 每次进入卫星环绕形态时，随机重新生成 2~3 个照片占位框的位置
+  if (morphTarget === 1 && prevMorphTarget === 0) buildPhotoFrames();
+  if (morphTarget === 0 && prevMorphTarget === 1) nextPalette();   // 重构时顺次换色调
+  prevMorphTarget = morphTarget;
+  updatePalette(dt);   // 推进颜色过渡
+  // 照片聚焦：双手握拳锁定前端最近的框并拉到中心，双手张开放大
+  if (pullTarget > 0 && focusIndex < 0 && photoFrames.length) focusIndex = frontMostFrame();
+  focusPull += (pullTarget - focusPull) * Math.min(1, 4 * dt);
+  focusZoom += (zoomTarget - focusZoom) * Math.min(1, 3 * dt);
+  if (pullTarget === 0 && focusPull < 0.03 && focusZoom < 0.03) focusIndex = -1;
+  // 手消失或重构（握拳）时环绕惯性减速停下，粒子才能干净归位
+  if (!handVisible) orbitVel *= Math.exp(-dt * 2.5);
+  else if (morphTarget === 0) orbitVel *= Math.exp(-dt * 3.5);
+  surroundSpin += orbitVel * dt;
+  // 半径外扩与环绕速度成正比（无阈值）：转起来就外扩，减速按比例回缩，静止归位
+  const radiusTarget = RADIUS_BOOST_MAX * clamp01(Math.abs(orbitVel) / RADIUS_FULL_SPEED);
+  radiusBoost += (radiusTarget - radiusBoost) * Math.min(1, dt * RADIUS_SMOOTH);
+  // 解体时画面中心移到屏幕中央 + 装饰文字淡出
+  CX = CX0 + (W * 0.5 - CX0) * morph;
+  CY = CY0 + (H * 0.5 - CY0) * morph;
+  // 小鹿星光显现进度
+  deerAppear += (deerTarget - deerAppear) * Math.min(1, 2.5 * dt);
+  const uiFade = 1 - morph;
+  const copyFade = clamp01(elapsed / BUILD_SECONDS);   // 左侧文案渐显，与树构成同步
+  if (uiEls.copy) uiEls.copy.style.opacity = uiFade * copyFade;
+  // Merry Christmas 呼吸效果：树构成完成后才启动
+  if (uiEls.wordmark && elapsed >= BUILD_SECONDS) uiEls.wordmark.classList.add('breathing');
+  if (uiEls.hint) uiEls.hint.style.opacity = uiFade;
+  // 左下按钮组：2 秒无操作渐隐，鼠标靠近显形
+  const ctrlWant = ctrlHover || (performance.now() - lastMouseMove < 2000);
+  if (ctrlWant !== ctrlVisible) {
+    ctrlVisible = ctrlWant;
+    ctrlBtns.style.opacity = ctrlWant ? 1 : 0;
+  }
+  if (wishWave >= 0) { wishWave += dt * .4; if (wishWave > 1.08) wishWave = -1; }
+  // 自动烟花：树成型且未解体时，全屏随机炸开（距边框 1/3 树高），间隔 1.5 秒
+  if (morph < 0.1 && elapsed > BUILD_SECONDS) nextAutoFire -= dt;
+  else nextAutoFire = 0.6;   // 解体/构建期暂停计时，避免回树形瞬间连炸
+  if (nextAutoFire <= 0) {
+    const perspC = FOCAL / (FOCAL + TREE_R);
+    const treeH = TREE_H * perspC * S;
+    const margin = treeH / 3;
+    const forbidR = treeH / 5 * 2;                 // 圣诞树周边禁止区半径 = 1/5 树高 × 2（扩大一倍）
+    const n = 2 + Math.floor(Math.random() * 2);   // 每次随机 2~3 个烟花
+    for (let i = 0; i < n; i++) {
+      let fx, fy, tries = 0;
+      do {
+        fx = margin + Math.random() * (W - margin * 2);
+        fy = margin + Math.random() * (H - margin * 2);
+        tries++;
+      } while (Math.hypot(fx - CX, fy - CY) < forbidR && tries < 50);
+      launchFirework(fx, fy);
+    }
+    nextAutoFire = 1.5;
+  }
+
+  drawBackground(time);
+  drawSnow(dt);
+
+  ctx.globalCompositeOperation = 'lighter';
+  drawHaloRings(dt);
+  drawSandParticles(time);
+  drawSatGlow(time);
+  drawFrontGlow(time);
+  drawPhotoFrames();
+  drawRisingGlow(dt);
+  drawBows();
+  drawBalls(time);
+  drawGifts();
+  drawStarDust(time, dt);
+  updateGroundFx(dt);
+  updateFireworks(dt);
+  ctx.globalCompositeOperation = 'source-over';
+  drawDeer(time);
+
+  // 每帧尝试发送一帧（busy 锁保证串行，不堆积）
+  sendFrame();
+
+  requestAnimationFrame(frame);
+}
+
+// ---------- 交互 ----------
+// （点击烟花已移除，改为树形时在树周围自动随机播放）
+
+// ---------- 音乐（铃儿响叮当，WebAudio 合成） ----------
+const FREQ = { C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88, C5:523.25, D5:587.33, E5:659.25 };
+const SONG = [
+  ['E4',1],['E4',1],['E4',2], ['E4',1],['E4',1],['E4',2],
+  ['E4',1],['G4',1],['C4',1],['D4',1],['E4',2],
+  ['F4',1],['F4',1],['F4',1],['F4',1],
+  ['E4',1],['E4',1],['E4',.5],['E4',.5],
+  ['D4',1],['D4',1],['E4',1],['D4',2],['G4',2]
+];
+const BEAT = .42;
+let audioCtx = null, musicOn = false, musicTimer = null, noteIndex = 0;
+function playNote(name, durSec) {
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = 'triangle'; osc.frequency.value = FREQ[name];
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(.18, t + .02);
+  gain.gain.exponentialRampToValueAtTime(.001, t + durSec * .95);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + durSec);
+}
+function scheduleNext() {
+  if (!musicOn) return;
+  const [note, beats] = SONG[noteIndex % SONG.length];
+  playNote(note, beats * BEAT);
+  noteIndex++;
+  musicTimer = setTimeout(scheduleNext, beats * BEAT * 1000);
+}
+document.getElementById('musicBtn').addEventListener('click', function () {
+  if (!musicOn) {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    musicOn = true; noteIndex = 0; scheduleNext();
+    this.textContent = '🔇';
+  } else {
+    musicOn = false; clearTimeout(musicTimer);
+    this.textContent = '🔔';
+  }
+});
+
+// ---------- 小鹿星光聚合（爱心手势触发） ----------
+// 从图片提取的欧式跳跃鹿轮廓点（180 点，最远点采样，仅边框）
+const DEER_PTS = [
+  [7.6,50],[40.5,-50],[-32.6,-18.7],[22.6,-0.5],[-32.1,32.6],
+  [-9.5,3.7],[22.6,-28.4],[-0.8,26.8],[1.6,-17.4],[-32.1,4.7],
+  [-13.2,44.5],[23.4,37.4],[-15.8,-13.7],[-45.3,-6.6],[6.6,1.1],
+  [-14.7,18.9],[36.3,-35.3],[20.3,-14.5],[9.5,36.1],[-27.6,17.1],
+  [-21.6,-24.7],[-20.5,35.3],[12.1,-22.9],[-3.9,37.6],[20.8,47.9],
+  [-35.5,-9.2],[-24.2,26.3],[44.2,-41.1],[-10,30.3],[-25,-13.4],
+  [-16.3,9.7],[31.6,-27.1],[33.9,-43.9],[-7.1,-16.1],[15,42.1],
+  [28.2,-34.7],[14.5,-0.5],[-1.6,2.4],[-2.1,45.3],[3.2,39.7],
+  [-32.4,-2.6],[19.5,-7.1],[16.6,34.5],[21.3,-21.6],[-11.1,37.9],
+  [-39.2,-3.7],[-30.3,11.1],[-26.3,-20.3],[1.1,33.7],[-41.3,-11.6],
+  [7.9,43.7],[7.6,-18.7],[-6.8,25],[17.1,-26.1],[-26.3,34.2],
+  [-12.6,24.5],[-30.3,-11.3],[26.3,-24.2],[-37.1,-15],[30.8,-39.5],
+  [38.9,-41.8],[-11.6,49.5],[-4.7,30],[-28.4,29.2],[-15.5,35.3],
+  [-25.3,21.6],[44.7,-45.8],[24.2,-5],[-13.7,5.8],[-16.1,14.5],
+  [-20.3,-12.4],[32.9,-31.6],[-7.6,34.7],[18.7,-2.6],[19.5,43.7],
+  [-11.6,-15],[36.8,-47.6],[-5,41.8],[5.3,34.5],[-2.9,-16.8],
+  [26.6,-30.8],[12.6,45.5],[26.1,1.8],[11.3,39.7],[-39.5,-7.9],
+  [2.4,1.6],[-3.2,33.7],[-5.5,2.9],[10.5,0.5],[39.5,-37.9],
+  [31.8,-35.8],[-11.8,34.2],[-22.4,-21.1],[34.7,-40.3],[20.5,35],
+  [-0.3,38.2],[19.7,-18.2],[20,-10.8],[-32.4,1.1],[-42.9,-3.7],
+  [-13.2,40.8],[13.7,37.1],[-33.4,-15.3],[-29.2,-18.2],[-7.4,38.2],
+  [-35.8,-3.9],[6.3,46.8],[25.8,-1.8],[-25,-23.4],[41.6,-43.9],
+  [-29.7,35],[25,40.3],[-31.3,7.9],[-28.9,14.2],[40.3,-46.8],
+  [4.7,-17.4],[-3.7,25.8],[-43.7,-9.2],[10.8,42.9],[6.1,41.3],
+  [29.2,-25],[9.7,-20.8],[-23.2,33.9],[-10,25.8],[-36.1,-12.1],
+  [36.8,-44.5],[14.5,-24.5],[-13.7,21.8],[-32.9,-10.3],[23.7,-23.2],
+  [19.7,-27.1],[-27.6,-12.6],[-28.9,-21.1],[30.3,-32.4],[-38.2,-10.3],
+  [29.5,-37.1],[17.6,41.6],[-7.4,30.8],[35,-37.6],[41.6,-40.8],
+  [-11.6,46.8],[21.6,-5.5],[-39.2,-13.2],[32.4,-41.8],[-30.5,30.5],
+  [-26.3,27.9],[-23.9,23.7],[-22.4,-13.7],[11.8,35.5],[-2.4,28.7],
+  [34.5,-33.4],[45.3,-43.4],[-10.8,40.3],[-18.2,35.5],[37.1,-40],
+  [-10,32.6],[-16.3,12.1],[18.4,36.1],[-26.3,19.5],[19.5,46.1],
+  [-3.2,43.2],[-11.8,42.6],[13.7,40.3],[-9.2,36.6],[16.3,-1.8],
+  [-35.3,-16.6],[-31.3,-16.8],[7.4,35.3],[-15.5,16.8],[-15.5,7.6],
+  [-11.6,4.5],[20.8,-1.8],[-17.9,-12.9],[24.7,-29.2],[32.1,-29.5],
+  [-5.8,39.7],[14.2,35],[-5.5,34.2],[-33.7,-4.5],[-13.7,-14.2]
+];
+
+function buildDeer() {
+  // 相邻轮廓点之间插入中点，增密粒子（180 → 360），轮廓更连续
+  const pts = [];
+  for (let i = 0; i < DEER_PTS.length; i++) {
+    const a = DEER_PTS[i], b = DEER_PTS[(i + 1) % DEER_PTS.length];
+    pts.push(a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  }
+  deerParticles = pts.map(([x, y]) => ({
+    target: { x, y },
+    scatter: { x: (Math.random() - .5) * 420, y: (Math.random() - .5) * 420 },
+    size: .8 + Math.random() * 1.0,
+    phase: Math.random() * Math.PI * 2
+  }));
+}
+
+function drawDeer(time) {
+  if (deerAppear <= 0.01) return;
+  const scale = Math.min(W, H) / 210;   // 小鹿放大 200%
+  const cx = W * 0.5, cy = H * 0.52;
+  // 小鹿主题色 = 五色调循环里「错开一位」的那组（树的下一组），保证与树当前色不同
+  const deerColor = PALETTES[(palIdx + 1) % PALETTES.length].deer;
+  for (const p of deerParticles) {
+    const tx = cx + p.target.x * scale, ty = cy - p.target.y * scale;
+    const sx = cx + p.scatter.x * scale, sy = cy - p.scatter.y * scale;
+    const x = sx + (tx - sx) * deerAppear, y = sy + (ty - sy) * deerAppear;
+    const tw = .6 + .4 * Math.sin(time * 2.2 + p.phase);
+    const alpha = deerAppear * (.3 + .7 * tw);
+    if (alpha <= 0.01) continue;
+    const r = Math.max(.7, p.size * (.5 + .5 * deerAppear) * scale * .72);
+    // 只做边界：空心描边圆环，不填充
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = deerColor;
+    ctx.lineWidth = Math.max(.5, r * .45);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- 手势识别（MediaPipe Hands，库与模型已本地化到 ./mediapipe，离线可用） ----------
+const MP_HANDS_BASE = 'mediapipe';
+let hands = null;
+let videoEl = null;
+let isFist = true;              // 握拳=true(重构树) / 张开=false(解体环绕)
+let gestureReady = false;
+
+function setHint(text) {
+  const el = document.getElementById('gestureHint');
+  if (el) el.textContent = text;
+}
+
+function loadScript(src, retries = 3) {
+  return new Promise(async (resolve, reject) => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = res;
+          s.onerror = () => rej(new Error('库加载失败'));
+          document.head.appendChild(s);
+        });
+        return resolve();
+      } catch (e) {
+        if (i === retries - 1) return reject(e);
+        await new Promise(r => setTimeout(r, 600));
+      }
+    }
+  });
+}
+
+async function initGesture() {
+  try {
+    // 摄像头需要安全上下文（localhost 或 HTTPS）；file:// 直接双击 html 拿不到摄像头
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setHint('⚠️ 摄像头不可用：请用 start.bat（或 server.js）通过 localhost 打开，勿直接双击 html 文件');
+      return;
+    }
+    setHint('请求摄像头权限…');
+    videoEl = document.getElementById('camVideo');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, facingMode: 'user' }   // 标准 VGA，兼容性最好
+      });
+    } catch (gmErr) {
+      const nm = gmErr && gmErr.name;
+      if (nm === 'NotAllowedError') setHint('⚠️ 摄像头权限被拒绝：点地址栏左侧锁图标 → 允许摄像头，再刷新');
+      else if (nm === 'NotFoundError') setHint('⚠️ 未检测到摄像头：检查摄像头是否被禁用或被占用');
+      else if (nm === 'NotReadableError') setHint('⚠️ 摄像头被其他程序占用：关掉占用摄像头的页面/应用后刷新');
+      else setHint('⚠️ 摄像头打开失败（' + (nm || (gmErr && gmErr.message) || gmErr) + '）');
+      return;
+    }
+    videoEl.srcObject = stream;
+    await videoEl.play();
+    // 等待视频真正有帧（避免过早 send 空帧）
+    if (videoEl.readyState < 2) {
+      await new Promise(resolve => {
+        const done = () => resolve();
+        videoEl.addEventListener('loadeddata', done, { once: true });
+        setTimeout(done, 2500);
+      });
+    }
+    const overlay = document.getElementById('camOverlay');
+    overlay.width = 240; overlay.height = 180;
+    camVisible = true;
+    camBtn.classList.add('on');
+    applyCamVisibility();
+
+    setHint('加载手势模型…');
+    if (!window.Hands) {
+      await loadScript(`${MP_HANDS_BASE}/hands.js`);
+    }
+    hands = new Hands({
+      locateFile: f => `${MP_HANDS_BASE}/${f}`
+    });
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    hands.onResults(results => {
+      const handsList = results.multiHandLandmarks || [];
+      const tag = document.getElementById('gripTag');
+      if (handsList.length === 1) {
+        // 单手：进入重构/解体识别状态
+        handVisible = true;
+        const lm = handsList[0];
+        const grip = updateGrip(lm);
+        updateHandMotion(lm);
+        drawLandmarks(handsList);
+        deerTarget = 0;
+
+        // 捏合 debounce：持续 150ms 才确认切换，过滤识别抖动
+        const rawPinch = pinchOf(lm);
+        const now = performance.now();
+        if (rawPinch) {
+          if (!pinchOn && pinchPhase !== 1) {
+            pinchPhase = 1; pinchPhaseT = now;
+            // 捏合意图一出现就锁定当前高亮（最靠前）的框，避免 150ms 防抖期间环绕旋转导致锁定漂移
+            if (focusIndex < 0 && photoFrames.length) focusIndex = frontMostFrame();
+          }
+          if (pinchPhase === 1 && now - pinchPhaseT > 150) pinchOn = true;
+        } else {
+          if (pinchOn && pinchPhase !== -1) { pinchPhase = -1; pinchPhaseT = now; }
+          if (pinchPhase === -1 && now - pinchPhaseT > 150) pinchOn = false;
+        }
+
+        if (pinchOn) {
+          // 捏合：拉取并放大照片（保持卫星态）
+          morphTarget = 1;
+          photoOpen = true;
+          pullTarget = 1; zoomTarget = 1;
+          tag.textContent = '🤏 捏合 · 查看照片';
+        } else {
+          if (photoOpen) {
+            photoOpen = false;
+            surroundHold = 1.8;   // 松开后缓冲，防止立即误重构
+          }
+          pullTarget = 0; zoomTarget = 0;
+          if (surroundHold > 0) {
+            morphTarget = 1;      // 缓冲期内保持卫星态
+            tag.textContent = '🛰️ 卫星缓冲中…';
+          } else {
+            tag.textContent = (isFist ? '✊ 握拳 ' : '✋ 张开 ') + grip.toFixed(2);
+          }
+        }
+      } else if (handsList.length >= 2) {
+        // 双手：保持卫星环绕，仅识别比心 → 小鹿星光
+        handVisible = true;
+        morphTarget = 1;
+        pinchOn = false; pinchPhase = 0;   // 双手时重置捏合状态
+        updateHandMotion(handsList[0]);
+        drawLandmarks(handsList);
+        const a = handsList[0], b = handsList[1];
+
+        // 比心（指尖靠近）→ 小鹿星光（照片查看时禁止）
+        const di = Math.hypot(a[8].x - b[8].x, a[8].y - b[8].y);
+        const dt = Math.hypot(a[4].x - b[4].x, a[4].y - b[4].y);
+        deerTarget = (!photoOpen && di < 0.18 && dt < 0.18) ? 1 : 0;
+
+        // 双手出现即结束捏合查看（照片缩小恢复）
+        if (photoOpen) {
+          photoOpen = false;
+          surroundHold = 1.8;
+        }
+        pullTarget = 0; zoomTarget = 0;
+        tag.textContent = '🙌 双手 · 比心';
+      } else {
+        // 无手：保持状态，环绕惯性停下
+        handVisible = false;
+        pinchOn = false; pinchPhase = 0;   // 无手时重置捏合状态
+        drawLandmarks(null);
+        tag.textContent = '未检测到手';
+        deerTarget = 0;
+        // 手离开即结束捏合查看，给缓冲防止误重构
+        if (photoOpen) {
+          photoOpen = false;
+          surroundHold = 1.8;
+        }
+        pullTarget = 0; zoomTarget = 0;
+      }
+    });
+    gestureReady = true;
+    setHint('✋ 张开手掌：解体 · ✊ 握拳：重构');
+  } catch (e) {
+    setHint('手势识别不可用（' + (e && e.message ? e.message : e) + '），圣诞树照常显示');
+  }
+}
+
+// 捏合（pinch）检测：拇指尖与食指尖相触，且其余三指相对伸直（区别于握拳）
+function pinchOf(lm) {
+  const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+  const thumbIndex = d(4, 8);                        // 拇指尖(4)-食指尖(8)
+  const ext = (tip, mcp) => d(tip, mcp) / Math.max(1e-4, d(mcp, 0));
+  const open = (ext(12, 9) + ext(16, 13) + ext(20, 17)) / 3;   // 中/无/小指平均伸直度
+  return thumbIndex < 0.07 && open > 0.65;
+}
+
+function updateGrip(lm) {
+  // 握拳度：四个非拇指指尖到各自指根距离 / 指根到手腕距离，取平均
+  const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+  const tips = [8, 12, 16, 20], mcp = [5, 9, 13, 17];
+  let sum = 0;
+  for (let i = 0; i < 4; i++) {
+    const t2m = d(tips[i], mcp[i]);
+    const m2w = d(mcp[i], 0);
+    sum += m2w > 1e-4 ? t2m / m2w : 0;
+  }
+  const grip = sum / 4;         // 手指伸直≈0.8~1.2，弯曲握拳≈0.3~0.5
+  // 迟滞带，避免临界抖动（注意：grip 大=张开，grip 小=握拳）
+  if (grip < 0.55) isFist = true;        // 手指弯曲 = 握拳 = 重构树
+  else if (grip > 0.8) isFist = false;   // 手指伸直 = 张开 = 解体
+  morphTarget = isFist ? 0 : 1;
+  return grip;
+}
+
+// 手水平移动 → 驱动卫星环绕旋转方向与速度
+function updateHandMotion(lm) {
+  const now = performance.now();
+  const mx = 1 - lm[0].x;   // 镜像后的手腕 x（0~1）
+  if (lastMX !== null) {
+    const dt = (now - lastT) / 1000;
+    if (dt > 0.01 && dt < 0.5) {
+      const vx = (mx - lastMX) / dt;      // 手水平速度（归一化/秒）
+      const target = morphTarget === 0 ? 0 : (Math.abs(vx) < 0.15 ? 0 : vx * HAND_ROT_GAIN);  // 死区抗抖；重构时不再驱动旋转
+      orbitVel += (target - orbitVel) * Math.min(1, dt * 4);        // 惯性平滑
+    }
+  }
+  lastMX = mx;
+  lastT = now;
+}
+
+// 手部关键点骨架连接（21 点）
+const HAND_CONNECTIONS = [
+  [0,1],[1,2],[2,3],[3,4],
+  [0,5],[5,6],[6,7],[7,8],
+  [9,10],[10,11],[11,12],
+  [13,14],[14,15],[15,16],
+  [0,17],[17,18],[18,19],[19,20],
+  [5,9],[9,13],[13,17]
+];
+
+// 在摄像头预览上叠加手部关键点，便于诊断
+function drawLandmarks(handsList) {
+  const overlay = document.getElementById('camOverlay');
+  const octx = overlay.getContext('2d');
+  octx.clearRect(0, 0, overlay.width, overlay.height);
+  if (!handsList || !handsList.length) return;
+  const W = overlay.width, H = overlay.height;
+  for (const lm of handsList) {
+    octx.strokeStyle = 'rgba(120,220,180,.75)';
+    octx.lineWidth = 1.5;
+    for (const [a, b] of HAND_CONNECTIONS) {
+      octx.beginPath();
+      octx.moveTo((1 - lm[a].x) * W, lm[a].y * H);
+      octx.lineTo((1 - lm[b].x) * W, lm[b].y * H);
+      octx.stroke();
+    }
+    for (let i = 0; i < 21; i++) {
+      const x = (1 - lm[i].x) * W, y = lm[i].y * H;
+      const isTip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
+      octx.fillStyle = isTip ? '#ffd166' : '#7fe3d8';
+      octx.beginPath(); octx.arc(x, y, isTip ? 4 : 3, 0, Math.PI * 2); octx.fill();
+    }
+  }
+}
+
+let sending = false;
+function sendFrame() {
+  if (!gestureReady || !hands || !videoEl || videoEl.readyState < 2) return;
+  if (sending) return;   // 上一次推理未完成，跳过，防止堆积卡死
+  sending = true;
+  Promise.resolve(hands.send({ image: videoEl }))
+    .catch(() => {})
+    .finally(() => { sending = false; });
+  // 兜底：若 send 挂起（模型仍在加载），2 秒后强制解锁重试
+  setTimeout(() => { sending = false; }, 2000);
+}
+
+// ---------- 手势开关 + 摄像头框显隐 ----------
+let gestureOn = false;        // 手势识别是否开启（默认关，点击 ✋ 才请求摄像头）
+let camVisible = false;       // 摄像头预览框是否显示
+const gestureBtn = document.getElementById('gestureBtn');
+const camBtn = document.getElementById('camBtn');
+
+function applyCamVisibility() {
+  document.getElementById('camPanel').style.display = (gestureOn && camVisible) ? 'block' : 'none';
+}
+function stopGesture() {
+  gestureOn = false;
+  gestureReady = false;
+  sending = false;
+  hands = null;
+  if (videoEl && videoEl.srcObject) {
+    videoEl.srcObject.getTracks().forEach(t => t.stop());
+    videoEl.srcObject = null;
+  }
+  camVisible = false;
+  camBtn.classList.remove('on');
+  applyCamVisibility();
+  gestureBtn.classList.remove('on');
+  gestureBtn.title = '开启手势识别';
+  handVisible = false;
+  morphTarget = 0;
+  setHint('手势识别已关闭');
+}
+gestureBtn.addEventListener('click', function () {
+  if (!gestureOn) {
+    gestureOn = true;
+    gestureBtn.classList.add('on');
+    gestureBtn.title = '关闭手势识别';
+    initGesture();
+  } else {
+    stopGesture();
+  }
+});
+camBtn.addEventListener('click', function () {
+  camVisible = !camVisible;
+  camBtn.classList.toggle('on', camVisible);
+  applyCamVisibility();
+});
+
+// 全屏播放按钮
+const fullscreenBtn = document.getElementById('fullscreenBtn');
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen();
+  }
+}
+fullscreenBtn.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', () => {
+  const isFull = !!document.fullscreenElement;
+  fullscreenBtn.classList.toggle('on', isFull);
+  fullscreenBtn.title = isFull ? '退出全屏' : '全屏播放';
+});
+
+// 左下角按钮组：5 秒无操作渐隐，鼠标靠近左下角显形
+const ctrlBtns = document.getElementById('ctrlBtns');
+let ctrlHover = false;
+let ctrlVisible = true;
+let lastMouseMove = performance.now();
+document.addEventListener('mousemove', e => {
+  lastMouseMove = performance.now();
+  ctrlHover = (e.clientX < 320) && (e.clientY > window.innerHeight - 240);
+});
+
+// ---------- 启动 ----------
+buildSprites();
+buildTree();
+buildPhotoFrames();
+buildDeer();
+resize();
+requestAnimationFrame(frame);
+setHint('点击左下角 ✋ 开启手势识别');
+</script>
+</body>
+</html>
