@@ -1467,8 +1467,8 @@ function frame(nowMs) {
   // Merry Christmas 呼吸效果：树构成完成后才启动
   if (uiEls.wordmark && elapsed >= BUILD_SECONDS) uiEls.wordmark.classList.add('breathing');
   if (uiEls.hint) uiEls.hint.style.opacity = uiFade;
-  // 左下按钮组：2 秒无操作渐隐，鼠标靠近显形
-  const ctrlWant = ctrlHover || (performance.now() - lastMouseMove < 2000);
+  // 左下按钮组：2 秒无操作渐隐，鼠标靠近显形；解体时（uiFade→0）强制隐藏
+  const ctrlWant = (ctrlHover || (performance.now() - lastMouseMove < 2000)) && uiFade > 0.02;
   if (ctrlWant !== ctrlVisible) {
     ctrlVisible = ctrlWant;
     ctrlBtns.style.opacity = ctrlWant ? 1 : 0;
