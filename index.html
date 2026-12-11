@@ -279,6 +279,8 @@ function resize() {
     }
   }
   buildSky();
+  // 屏幕旋转/尺寸变化后，清空拖尾粒子的历史轨迹，避免旧屏幕坐标残留拉出长直线
+  for (const g of risingGlow) { g.trail.length = 0; g.trailDist = 0; g.lx = undefined; }
 }
 window.addEventListener('resize', resize);
 
