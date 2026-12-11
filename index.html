@@ -79,6 +79,15 @@
     .en { display: none; }
   }
 
+  /* ---------- 手机横屏：树偏右、文字左侧缩小（配合 JS body.mobile-landscape 类） ---------- */
+  body.mobile-landscape .copy {
+    top: 50%; left: 3%; right: auto; text-align: left;
+    transform: translateY(-50%) scale(0.72);
+    max-width: 46vw; padding: 0;
+  }
+  body.mobile-landscape h1.wordmark { width: 260px; height: 137px; margin: 0; }
+  body.mobile-landscape .rule { margin: 4px 0 3px; }
+
   /* ---------- 移动端竖屏 → 提示横屏遮罩 ---------- */
   #rotateMask {
     position: fixed; inset: 0; z-index: 9999;
@@ -237,9 +246,14 @@ function resize() {
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   S = Math.max(3, Math.min(7.2, H / 165)) * 1.1;   // 树整体放大 10%（顶星 R 是固定像素，不随之放大）
-  CX0 = W > 960 ? W * 0.68 : W * 0.5;
+  const mobile = isMobileDevice();
+  const landscape = W > H;
+  const wideLayout = W > 960 || (mobile && landscape);   // 桌面宽屏，或手机横屏 → 树偏右、文字偏左
+  CX0 = wideLayout ? W * 0.68 : W * 0.5;
   CY0 = H * 0.56;
   CX = CX0; CY = CY0;
+  // 手机横屏（W≤960）：交给 CSS 的 body.mobile-landscape 规则排版，这里只切换类
+  document.body.classList.toggle('mobile-landscape', mobile && landscape && W <= 960);
   // 左侧文案：整体放大 80%（×1.8）+ 向右移 2/5 树高；Merry Christmas 再左移 1/5 树高
   if (uiEls.copy) {
     if (W > 960) {
@@ -1613,7 +1627,10 @@ function drawDeer(time) {
 }
 
 // ---------- 手势识别（MediaPipe Hands，库与模型已本地化到 ./mediapipe，离线可用） ----------
-const MP_HANDS_BASE = 'mediapipe';
+// 本地 localhost 用离线 mediapipe/；线上部署走国内 npmmirror CDN（快，且已确认 CORS 允许跨域）
+const MP_HANDS_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ? 'mediapipe'
+  : 'https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files';
 let hands = null;
 let videoEl = null;
 let isFist = true;              // 握拳=true(重构树) / 张开=false(解体环绕)
@@ -1681,6 +1698,11 @@ async function initGesture() {
     camVisible = true;
     camBtn.classList.add('on');
     applyCamVisibility();
+
+    // 手机端：摄像头权限弹窗会强制退出全屏（浏览器安全行为），授权成功后自动重新进入全屏
+    if (isMobileDevice() && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
 
     setHint('加载手势模型…');
     if (!window.Hands) {
