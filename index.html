@@ -1468,14 +1468,24 @@ function frame(nowMs) {
   // Merry Christmas 呼吸效果：树构成完成后才启动
   if (uiEls.wordmark && elapsed >= BUILD_SECONDS) uiEls.wordmark.classList.add('breathing');
   if (uiEls.hint) uiEls.hint.style.opacity = uiFade;
-  // 左下按钮组：2 秒无操作渐隐，鼠标靠近显形；解体时（uiFade→0）强制隐藏
-  const ctrlWant = (ctrlHover || (performance.now() - lastMouseMove < 2000)) && uiFade > 0.05;
+  // 卫星（解体）锁定：morph 超阈值即锁隐藏、回落才解锁，迟滞带抗手势识别抖动
+  if (morph > 0.6) satelliteLock = true;
+  else if (morph < 0.35) satelliteLock = false;
+  // 左下按钮组：2 秒无操作渐隐，鼠标靠近显形；卫星锁定期间强制隐藏
+  const ctrlWant = !satelliteLock && (ctrlHover || (performance.now() - lastMouseMove < 2000));
   if (ctrlWant !== ctrlVisible) {
-    const now = performance.now();
-    if (ctrlWant !== ctrlCandidate) { ctrlCandidate = ctrlWant; ctrlCandidateT = now; }
-    else if (now - ctrlCandidateT > 250) {   // 250ms 稳定确认才切换，抗识别抖动导致的按钮闪烁
-      ctrlVisible = ctrlWant;
-      ctrlBtns.style.opacity = ctrlWant ? 1 : 0;
+    if (!ctrlWant) {
+      // 隐藏立即执行、不等去抖：卫星模式/无操作时按钮绝不允许闪出
+      ctrlVisible = false;
+      ctrlCandidate = false;
+      ctrlBtns.style.opacity = 0;
+    } else {
+      const now = performance.now();
+      if (ctrlWant !== ctrlCandidate) { ctrlCandidate = ctrlWant; ctrlCandidateT = now; }
+      else if (now - ctrlCandidateT > 250) {   // 显示需 250ms 稳定确认，抗抖动
+        ctrlVisible = true;
+        ctrlBtns.style.opacity = 1;
+      }
     }
   }
   if (wishWave >= 0) { wishWave += dt * .4; if (wishWave > 1.08) wishWave = -1; }
@@ -1991,11 +2001,16 @@ let ctrlHover = false;
 let ctrlVisible = true;
 let ctrlCandidate = true;      // 按钮显隐候选状态（去抖用）
 let ctrlCandidateT = 0;        // 候选状态起始时间
+let satelliteLock = false;     // 卫星模式锁定：morph 超阈值锁隐藏、回落解锁（迟滞抗抖）
 let lastMouseMove = performance.now();
-document.addEventListener('mousemove', e => {
+// 指针活动：桌面鼠标悬停左下角显形；手机无 hover 概念，只在触摸后 2 秒内短暂显示
+function markPointer(e) {
   lastMouseMove = performance.now();
-  ctrlHover = (e.clientX < 320) && (e.clientY > window.innerHeight - 240);
-});
+  if (!IS_MOBILE) ctrlHover = (e.clientX < 320) && (e.clientY > window.innerHeight - 240);
+}
+document.addEventListener('mousemove', markPointer);
+document.addEventListener('pointermove', markPointer);
+document.addEventListener('pointerdown', markPointer);
 
 // ---------- 启动 ----------
 buildSprites();
