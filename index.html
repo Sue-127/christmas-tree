@@ -486,7 +486,7 @@ function buildTree() {
   const LAYERS = 72;
   for (let l = 0; l < LAYERS; l++) {
     const t = 0.02 + (l / (LAYERS - 1)) * 0.98;
-    const count = Math.round(10 + t * 44);
+    const count = Math.round((10 + t * 44) * 0.8);   // 粒子数减 20%（手机解体/卫星旋转性能）
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - .5) * .22;
       // 四周汇聚入场：随机从上下左右前方之一飞来（世界坐标绝对散布位置）
@@ -525,7 +525,7 @@ function buildTree() {
   }
   // 卫星态高亮粒子：解体后渐显，补充环绕态因分散而变暗的星光（亮度+20%）
   satGlow = [];
-  for (let i = 0; i < 1000; i++) {
+  for (let i = 0; i < 800; i++) {   // 卫星高亮粒子减 20%
     satGlow.push({
       angle: Math.random() * Math.PI * 2,
       orbitR: TREE_R * (3.0 + Math.random() * .6),        // 与主粒子环绕半径一致
@@ -541,7 +541,7 @@ function buildTree() {
   // 前景飞来的大粒子（35 个，原 50 减少 30%）：入场时初始大小≈星星，从全屏四周接近树，到达缩到沙粒大小
   // 全体 35 个均为 7 号十字星（不再保留圆片），每个放大 200%~300%
   frontGlow = [];
-  for (let i = 0; i < 35; i++) {
+  for (let i = 0; i < 28; i++) {   // 前景大粒子减 20%
     const ft = Math.random();
     frontGlow.push({
       t: ft,
@@ -561,7 +561,7 @@ function buildTree() {
   // 螺旋上升的拖尾粒子：严格沿 4 层螺旋轨道绕树上升（金白青）
   risingGlow = [];
   const trailColors = [[255,238,178], [255,220,138], [244,198,100], [255,210,130], [250,226,160]];  // 金色系
-  const HELIXES = 1, PER_HELIX = 44;      // 1 条螺旋，44 个粒子（临时看效果）
+  const HELIXES = 1, PER_HELIX = 35;      // 1 条螺旋，35 个粒子（减 20%）
   for (let k = 0; k < HELIXES; k++) {
     const helixOffset = k * Math.PI / 2;  // 4 条螺旋相位各差 90°
     for (let i = 0; i < PER_HELIX; i++) {
@@ -648,11 +648,11 @@ const STAR_PTS = (() => {
 })();
 
 function buildSky() {
-  stars = Array.from({ length: 90 }, () => ({
+  stars = Array.from({ length: 72 }, () => ({   // 背景星减 20%
     x: Math.random() * W, y: Math.random() * H,
     r: .4 + Math.random() * 1.1, phase: Math.random() * Math.PI * 2, sp: .5 + Math.random()
   }));
-  snows = Array.from({ length: 165 }, () => ({
+  snows = Array.from({ length: 132 }, () => ({   // 雪花减 20%
     x: Math.random() * W, y: Math.random() * H,
     r: .7 + Math.random() * 1.8, sp: 14 + Math.random() * 34,
     phase: Math.random() * Math.PI * 2, swing: 10 + Math.random() * 22,
