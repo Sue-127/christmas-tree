@@ -251,14 +251,14 @@ function resize() {
   const wideLayout = W > 960 || (mobile && landscape);   // 桌面宽屏，或手机横屏 → 树偏右、文字偏左
   const mobileLandscape = mobile && landscape && W <= 960;
   if (mobileLandscape) S *= 0.8;   // 手机横屏：树+圆环整体缩小 20%（以几何中心 (CX,CY) 为锚点缩放，桌面不受影响）
+  const treeH = TREE_H * (FOCAL / (FOCAL + TREE_R)) * S;   // 树屏幕高度（手机横屏时已含 ×0.8）
   CX0 = wideLayout ? W * 0.68 : W * 0.5;
-  CY0 = mobileLandscape ? H * 0.5 : H * 0.56;   // 手机横屏：几何中心垂直居中；桌面保持 H*0.56
+  CY0 = mobileLandscape ? H * 0.5 + treeH / 6 : H * 0.56;   // 手机横屏：几何中心下移 1/6 树高；桌面保持 H*0.56
   CX = CX0; CY = CY0;
   // 手机横屏（W≤960）：交给 CSS 的 body.mobile-landscape 规则排版，这里只切换类
   document.body.classList.toggle('mobile-landscape', mobileLandscape);
   // 左侧文案：整体放大 80%（×1.8）+ 向右移 2/5 树高；Merry Christmas 再左移 1/5 树高
   if (uiEls.copy) {
-    const treeH = TREE_H * (FOCAL / (FOCAL + TREE_R)) * S;   // 树屏幕高度（手机横屏时已含 ×0.8）
     if (W > 960) {
       const SCALE = 1.8;                                        // 与 .copy 的 scale 保持一致
       uiEls.copy.style.left = `calc(6.5% + ${(treeH * 0.4).toFixed(1)}px)`;
@@ -1233,7 +1233,8 @@ function drawStarDust(time, dt) {
   const c = starScreenPos();
   const wishBoost = wishWave > .82 ? .35 : 0;
   const breathe = 1 + .08 * Math.sin(time * 2) + wishBoost;
-  const R = 27 * breathe * (.25 + .75 * appear);
+  const starScale = IS_MOBILE ? 0.7 : 1;   // 手机端顶星缩小到 70%
+  const R = 27 * starScale * breathe * (.25 + .75 * appear);
 
   // 金色星芒光晕：直接径向渐变，不依赖离屏 canvas
   const haloR = R * 3.4;
@@ -1277,10 +1278,10 @@ function drawStarDust(time, dt) {
   // 中心亮心（双层光晕，无 shadowBlur）
   ctx.globalAlpha = appear * (.8 + .2 * Math.sin(time * 2));
   ctx.fillStyle = '#fff2cc';
-  ctx.beginPath(); ctx.arc(c.x, c.y, 9 * breathe, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(c.x, c.y, 9 * starScale * breathe, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = appear * (.92 + .08 * Math.sin(time * 2));
   ctx.fillStyle = '#fff8e6';
-  ctx.beginPath(); ctx.arc(c.x, c.y, 3.4 * breathe, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(c.x, c.y, 3.4 * starScale * breathe, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1;
 }
 
